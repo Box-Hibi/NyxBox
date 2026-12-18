@@ -507,3 +507,78 @@ body[data-line=wave].isPlaying:not(.still) #seek::-webkit-slider-runnable-track{
 #sheet[data-view=lyrics] .lyricFoot{padding-bottom:env(safe-area-inset-bottom,6px)}
 #sheet[data-view=lyrics] #lyricPane{scrollbar-width:none}
 body.still *{animation-duration:0s!important}
+  .waitingCat .shimmer {
+    will-change: transform;
+    animation: nyxSweep 2.6s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  }
+
+  @keyframes nyxSweep {
+    0% {
+      transform: translateX(-120px);
+    }
+    68% {
+      transform: translateX(170px);
+    }
+    100% {
+      transform: translateX(170px);
+    }
+  }
+
+  /* Parpadeo natural */
+  .waitingCat .eye {
+    transform-box: fill-box;
+    transform-origin: center;
+    will-change: transform;
+    animation: nyxBlink 4.2s ease-in-out infinite;
+  }
+
+  @keyframes nyxBlink {
+    0%, 42%, 48%, 88%, 94%, 100% {
+      transform: scaleY(1);
+    }
+    45%, 91% {
+      transform: scaleY(0.08) scaleX(1.06);
+    }
+  }
+.waitingCat{display:grid;place-items:center;width:100%;height:100%;opacity:0;animation:showCat .22s .32s forwards}
+.waitingCat svg,.playBtn .waitingCat svg{width:84%!important;height:84%!important;filter:drop-shadow(0 1px 3px #392449aa)}
+@keyframes showCat{to{opacity:1}}
+body.still .waitingCat{opacity:1}
+.mosaic{position:relative}
+.mosaic .whiteCat{position:absolute;width:54%;height:54%;left:23%;top:23%;filter:drop-shadow(0 2px 3px #000c) drop-shadow(0 0 6px #0007);pointer-events:none}
+.avatar img.monogram{object-fit:cover;border-radius:50%}
+#sheet[data-view=newList]{isolation:isolate;overflow:auto;position:relative;min-height:73vh}
+.createScene{text-align:center;padding:4vh 0 16px}
+.createScene .listBackdrop{filter:blur(38px) brightness(.36);opacity:.75}
+.pickPoster{display:block;position:relative;width:min(54vw,28vh);margin:auto}
+.pickPoster .mosaic{width:100%;border-radius:24px;box-shadow:0 20px 32px #0003}
+.pickPoster b{position:absolute;right:-6px;bottom:-6px;background:white;color:#12121b;display:grid;place-items:center;width:40px;height:40px;border-radius:50%}
+.createScene #name{display:block;margin:30px 0 6px;background:none;border:none;outline:0;text-align:center;width:100%;font-size:26px;color:white;letter-spacing:-1px;font-weight:750;caret-color:var(--accent)}
+.createScene #name::placeholder{color:#fff9}
+.createScene .primary{margin:26px auto 0}
+.providers15{display:flex;gap:25px;justify-content:center;padding:30px 0}
+.providers15 svg{width:42px;height:42px}
+#sheet[data-view=importList] .primary{margin:18px auto}
+#sheet[data-view=importList] .sub{margin-top:12px;text-align:center}
+#halo{position:absolute;inset:-12%;height:124%;width:124%;filter:blur(33px) saturate(1.35) brightness(.58);object-fit:cover;pointer-events:none;z-index:-1}
+#player[data-style=video]:not(.hasHalo) .ambient{display:none}
+#player.hasHalo .ambient{filter:blur(32px) brightness(.6)}
+#lyricPane .segment{font:inherit;position:relative;display:inline-block;color:inherit;max-width:100%;overflow-wrap:anywhere;transition:transform .24s}
+#lyricPane .active .segment{color:#ffffff66}
+#lyricPane .active .segment:after{content:attr(data-ink);position:absolute;inset:0;color:var(--ink);clip-path:inset(-10px var(--edge,100%) -10px -2px);text-shadow:0 0 var(--spread) var(--shine)}
+#lyricPane .active .segment.lifting{transform:translateY(-.07em)}
+#lyricPane.sweep .active span{background-image:linear-gradient(90deg,var(--ink) var(--sung,0%),#ffffff75 calc(var(--sung,0%) + 9%))}
+#lyricPane .lyric{padding:14px 0}
+#sheet[data-view=lyrics] .lyricOptions .choices{min-height:43px}
+body.suspended *,body.suspended *:before,body.suspended *:after{animation-play-state:paused!important}
+@media(max-height:640px){.createScene{padding-top:0}.lyricOptions{max-height:27vh}}
+
+.createScene .listBackdrop{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-1;pointer-events:none}
+.createScene .pickPoster .mosaic{aspect-ratio:1}
+#sheet[data-view=newList]{background-color:#18171e}
+#sheet[data-view=newList] header{position:relative;z-index:1}
+#sheet[data-view=newList] .primary{min-height:48px}
+#sheet[data-view=lyrics] .segment{white-space:pre-wrap}
+body.suspended .ticker>span{transform:none!important}
+#player .waitingCat{overflow:hidden}
+#player .waitingCat .shimmer{pointer-events:none}

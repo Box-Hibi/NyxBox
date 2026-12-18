@@ -137,6 +137,11 @@ final class Catalog extends Downloader {
             }
             return search(ch.getName(),p==ServiceList.SoundCloud?"sc":p==ServiceList.Bandcamp?"bc":"yt","song");
         }
+        return imported(url).getJSONArray("tracks");
+    }
+    static JSONObject imported(String url)throws Exception {
+        if(!supported(url))throw new IOException();
+        StreamingService p=NewPipe.getServiceByUrl(url);
         PlaylistInfo pl=PlaylistInfo.getInfo(p,url);
         List<StreamInfoItem> all=new ArrayList<>(pl.getRelatedItems());
         Page page=pl.getNextPage();
@@ -144,7 +149,7 @@ final class Catalog extends Downloader {
             var next=PlaylistInfo.getMoreItems(p,url,page);
             all.addAll(next.getItems()); page=next.getNextPage();
         }
-        return items(all);
+        return new JSONObject().put("name",pl.getName()).put("tracks",items(all)).put("more",Page.isValid(page));
     }
     static final class Source {
         final String url,format,key;

@@ -38,6 +38,8 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     ExoPlayer player;
     MediaSession session;
     Vault vault;
+    final FloatControls bubble=new FloatControls(this);
+    final VerseWidget.Sync verses=new VerseWidget.Sync(this);
     SharedPreferences prefs;
     Equalizer eq;
     BassBoost bass;
@@ -53,10 +55,16 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     boolean alternate,videoReady;
     long visualOffset;
     final Meter meter=new Meter();
+    boolean hiddenVideo;
+    void backgroundVideo(boolean hidden){
+        hiddenVideo=hidden;
+        if(!visualId.isEmpty())syncScreen.run();
+    }
     final Runnable syncScreen=new Runnable(){
         @Override public void run(){
             main.removeCallbacks(this);
             if(visualId.isEmpty())return;
+            if(hiddenVideo){screen.pause();return;}
             long desired=Math.max(0,player.getCurrentPosition()+visualOffset);
             boolean inside=screen.getDuration()<=0||desired<screen.getDuration();
             if(inside&&screen.getPlaybackState()!=Player.STATE_BUFFERING&&Math.abs(screen.getCurrentPosition()-desired)>320)
@@ -291,7 +299,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         return o;
     }
     JSONObject state(int seen) throws Exception {
-        JSONObject o=new JSONObject().put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
+        JSONObject o=new JSONObject().put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
             .put("ms",player.getCurrentPosition()).put("dur",Math.max(0,player.getDuration()))
             .put("playing",player.isPlaying()).put("waiting",recovering || player.getPlaybackState()==Player.STATE_BUFFERING)
             .put("play",player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)
@@ -309,7 +317,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     void changed(){
         art.update(this);
         if(ui!=null) try{ui.event("state",state(rev));}catch(Exception ignored){}
-        NowWidget.refresh(this,player);
+        NowWidget.refresh(this,player);bubble.refresh();verses.refresh();
     }
     @Override public void onEvents(Player p,Player.Events events){
         if(!visualId.isEmpty()&&events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED))syncScreen.run();
@@ -391,6 +399,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     void command(String cmd,JSONObject arg) throws Exception {
         int i=player.getCurrentMediaItemIndex(),n=player.getMediaItemCount(),j=arg.optInt("i");
         switch(cmd){
+            case "verseMode" -> verses.mode();
             case "start" -> set(arg.getJSONArray("queue"),j,0,true,arg.optBoolean("video"));
             case "toggle" -> {if(player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)player.pause();else play();}
             case "next" -> {if(player.hasNextMediaItem())player.seekToNextMediaItem();else if(n>0)player.seekToDefaultPosition(0);play();}
@@ -483,6 +492,6 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         cancelRecovery();warmGeneration++;
         CacheWriter task=writer;if(task!=null)task.cancel();prefetch.shutdownNow();
         main.removeCallbacksAndMessages(null);downloads.shutdownNow();save(true);
-        art.stop();screen.release();releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();
+        bubble.close();verses.stop();art.stop();screen.release();releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();
     }
 }

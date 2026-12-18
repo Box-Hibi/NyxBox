@@ -15,7 +15,7 @@ const assert = require('node:assert/strict');
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       // Local dimension-only fixtures exercise real image decoding. Never access the network.
-      if (url.hostname === 'lh3.googleusercontent.com') {
+      if (url.pathname.startsWith('/pic/')||url.hostname === 'lh3.googleusercontent.com') {
         const size=url.pathname.includes('1200')?1200:96;
         if(size===1200&&url.pathname.startsWith('/fallback'))return route.abort();
         return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'"/>'});
@@ -91,7 +91,9 @@ const assert = require('node:assert/strict');
     assert.equal(await value(()=>db.likes.length),1);
     await click('next',null,'#player');
     assert.equal((await last())[0],'next');
+    await value(()=>{window.stableButtons=Array.from(document.querySelectorAll('.transport button'));window.oldCover=document.querySelector('#cover')});
     await call('state',{...base,idx:1});
+    assert.ok(await value(()=>oldCover===$('#cover')&&stableButtons.every((b,i)=>b===document.querySelectorAll('.transport button')[i])));
     assert.equal(await page.locator('.trackTitle').innerText(),'Lluvia');
     await click('queue',null,'#player');
     const grip=page.locator('.grip[data-a="2"]');
@@ -235,6 +237,35 @@ const assert = require('node:assert/strict');
     assert.deepEqual(await value(()=>commandsSent.filter(([k])=>k==='clip').at(-1)[1]),{track:sample[0].id,url:sample[1].id});
     await value(()=>{navigate('home');nextSlide=0});
     await page.waitForFunction(()=>document.querySelector('.heroes').scrollLeft>100);
+    await click('inbox');
+    assert.equal(await value(()=>dialog),'inbox');await click('close');
+    await value(()=>commands.importList());
+    assert.equal(await page.locator('#sheet [data-do=restore],#sheet [data-do=loadCsv]').count(),0);
+    await page.fill('#url','https://music.youtube.com/playlist?list=PLTEST');
+    await click('openList');
+    const imported=await value(()=>commandsSent.filter(([k])=>k==='importUrl').at(-1)[1]);
+    await call('importUrl',{token:imported.token,data:{name:'Mi viaje',tracks:sample}});
+    assert.equal(await page.inputValue('#name'),'Mi viaje');
+    await click('choosePicture');
+    const pic='pic/782a5aca-725d-490b-a374-fb66f11ae605.jpg';
+    await call('picture',{id:'draft',url:pic});
+    await click('confirmName');
+    assert.equal(await value(()=>db.lists.at(-1).image),pic);
+    assert.equal(await value(()=>db.lists.at(-1).tracks.length),3);
+    await call('picture',{id:'avatar',url:pic});
+    assert.ok(await value(()=>avatar().includes('pic/')));
+    assert.ok(await value(()=>mosaic([1,2,3,4].map(i=>({cover:'https://test.invalid/'+i}))).includes('whiteCat')));
+    await value(()=>{full();db.letterMotion='sweep';LyricsView.setWordMode('word');LyricsView.load('[00:01.00]<00:01.00>Hola <00:03.00>mundo\n[00:05.00]Fin');LyricsView.setTime(2000)});
+    assert.equal(await page.locator('.lyric.active').textContent(),'Hola mundo');
+    assert.equal(await value(()=>$('.active .segment').style.getPropertyValue('--edge')),'50.0%');
+    await value(()=>{LyricsView.setWordMode('line');LyricsView.setTime(5500)});
+    assert.equal(await page.locator('.lyric.active').textContent(),'Fin');
+    await value(()=>{close();commands.floatControl()});
+    assert.equal(await value(()=>commandsSent.filter(([k])=>k==='bubble').at(-1)[1].on),true);
+    await call('state',{...base,waiting:true});
+    assert.ok(await page.locator('.playBtn .waitingCat svg').count());
+    await call('foreground',false);
+    assert.ok(await value(()=>document.body.classList.contains('suspended')));
     assert.deepEqual(errors,[]);
     console.log('OK · gato, portada HD, artistas, descargas, perfil, navegación, cola, favoritos, estilos, letras, listas, búsquedas, sonido, copia, CSV, persistencia y tres tamaños.');
   } finally { await browser.close(); }

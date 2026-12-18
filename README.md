@@ -1,8 +1,19 @@
-# NyxBox 1.4.0
+# NyxBox 1.5.0
 
 Reproductor para Android con interfaz en español, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. NyxBox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
 
 [Mapa de pantallas y comparación con Mochy](docs/EXPERIENCIA.md) · [Pruebas y limitaciones](docs/PRUEBAS.md) · [Licencia](LICENSE)
+
+## Novedades de la 1.5.0
+
+- Al cambiar de canción en el mismo modo de reproducción se mantienen los botones y la barra. Se prepara la portada entrante antes de fundir la anterior. El gato con brillo indica la carga.
+- **Inicio** incluye una campana con una bandeja vacía. No hay servidor de avisos conectado. El historial sigue en Biblioteca.
+- El menú de una lista recomendada permite crear una playlist con su nombre y pistas. Las playlists personales admiten fotos desde la galería. El mosaico automático de cuatro carátulas incorpora el gato blanco. Favoritos conserva su portada automática.
+- Toca el avatar en **Perfil** para elegir una imagen. Se guarda una copia cuadrada de tamaño reducido en el almacenamiento privado de la aplicación. Los archivos de fotos quedan fuera del respaldo JSON.
+- En **Perfil → Control flotante**, concede el permiso de Android para mostrar sobre otras aplicaciones y sal de la app con una pista seleccionada. Arrastra el gato o tócalo para desplegar los controles. La X desactiva la burbuja.
+- **Vídeo → Ajustar vídeo** permite desactivar el fondo difuminado. Se obtiene de fotogramas reducidos y se suspende en segundo plano.
+- **Letra → Aa** incorpora cinco estilos y dos modos de sincronización. Se adaptaron el analizador LRC, los estilos de letras, el SVG animado y el diseño de widget aportados para esta versión. Los tiempos por palabra se estiman si el LRC solo marca líneas.
+- El widget adicional **NyxBox · Letras** tiene controles, tiempo, progreso y tres líneas. Toca Palabra o Línea para alternar. Android actualiza el resaltado por intervalos y estima cada palabra dentro de su línea. La vista de la aplicación admite marcas de palabra reales.
 
 ## Novedades de la 1.4.0
 
@@ -44,11 +55,9 @@ Al añadir una pista a favoritos, el gato enamorado aparece unos instantes. El g
 - La sesión del sistema y el widget ofrecen controles de reproducción. Los límites de batería de Android pueden afectar al servicio en segundo plano.
 - Guarda únicamente música que tengas permiso de descargar. Las descargas privadas se procesan una por vez, hasta 350 MB por archivo. Mantén abierta la app hasta que terminen. Si falta la letra de un tema compatible, se solicita a YouTube Music por identificador. La traducción opcional entrega el texto al servicio de Android o a la aplicación elegida. Las copias JSON incluyen metadatos, preferencias y listas. Guarda aparte los archivos de audio.
 
-## Importar listas
+## Importar playlists
 
-En **Biblioteca → Importar lista**, pega un enlace público compatible. Revisa las pistas y pulsa **Guardar lista**. Las listas grandes pueden quedar limitadas a las primeras páginas.
-
-También puedes importar un CSV con columnas de título y artista en español o inglés. Se admiten comas, punto y coma, tabulaciones y campos entre comillas. Primero se buscan coincidencias locales. La búsqueda opcional en línea envía al proveedor los títulos y artistas en lotes de hasta 50. Revisa las coincidencias antes de guardar.
+En **Biblioteca → Importar playlist**, pega la dirección pública de una colección de YouTube, YouTube Music, SoundCloud o Bandcamp. Revisa el nombre y la portada y pulsa **Crear playlist**. El catálogo puede limitar las páginas disponibles. Spotify no está conectado. La recuperación de copias JSON está en Perfil.
 
 ## Compilar
 

@@ -140,6 +140,15 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 if(!kinds.containsAll(Arrays.asList("album","list","artist")))throw new AssertionError("Secciones obtenidas "+kinds);
                 report.putString("chart",kinds.toString());
             }
+            ui(()->{
+                var layout=VerseWidget.base(app).apply(app,new android.widget.FrameLayout(app));
+                if(layout.findViewById(R.id.verse)==null||layout.findViewById(R.id.wordMode)==null)
+                    throw new AssertionError("Widget de letras");
+                var lyrics=new VerseWidget.Sync(deck);
+                lyrics.parse("[00:01.00]<00:01.00>Hola <00:02.50>mundo\\n[00:04.00]Fin".replace("\\n","\n"));
+                if(!"Hola mundo".equals(lyrics.lines.get(1000L)))throw new AssertionError("LRC avanzado");
+                return null;
+            });
             File valid=silence(app);
             checkDownloads(valid);
             var miss=new Catalog.Source(Uri.fromFile(new File(app.getCacheDir(),"missing.wav")).toString(),"WAV",128,"missing");
@@ -226,7 +235,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             if(!app.getSharedPreferences("session",0).edit().putString("queue","[]").commit())
                 throw new AssertionError("Fallo al limpiar la cola de prueba");
             report.putString("stream","OK: feed, offline download, truncation, migration, reorder, recovery, position, pause and skip"+
-                (report.containsKey("chart")?", chart":"")+(report.containsKey("video")?", video + audio, PCM, cover + tint, title":""));result=Activity.RESULT_OK;
+                (report.containsKey("chart")?", chart":"")+(report.containsKey("video")?", video + audio, PCM, cover + tint, title, lyrics widget":""));result=Activity.RESULT_OK;
         }catch(Throwable failure){report.putString("stream",android.util.Log.getStackTraceString(failure));}
         finally{if(attached)app.unbindService(this);finish(result,report);}
     }

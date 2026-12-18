@@ -29,7 +29,18 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     }
     String export="",lyricId="";
     int seen=-1;
-    boolean watching;
+    boolean watching,launchBubble,halo;
+    long lastHalo;
+    void sampleBackdrop(){
+        if(!halo||!texture.isAvailable()||texture.getVisibility()!=View.VISIBLE||!deck.player.isPlaying()||SystemClock.elapsedRealtime()-lastHalo<1100)return;
+        lastHalo=SystemClock.elapsedRealtime();
+        try{
+            var image=texture.getBitmap(24,14);
+            if(image==null)return;
+            var bytes=new ByteArrayOutputStream();image.compress(android.graphics.Bitmap.CompressFormat.JPEG,72,bytes);image.recycle();
+            event("halo",android.util.Base64.encodeToString(bytes.toByteArray(),android.util.Base64.NO_WRAP));
+        }catch(Exception ignored){}
+    }
     final Runnable sample=new Runnable(){
         public void run(){
             if(!visible||!watching)return;
@@ -47,7 +58,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         public void run(){
             if(!visible)return;
             if(deck!=null && ready){
-                try{event("state",deck.state(seen));seen=deck.rev;}catch(Exception ignored){}
+                try{sampleBackdrop();event("state",deck.state(seen));seen=deck.rev;}catch(Exception ignored){}
             }
             main.postDelayed(this,450);
         }
@@ -106,6 +117,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 if(!url.startsWith(ORIGIN))return null;
                 String path=url.substring(ORIGIN.length());
                 try{
+                    if(path.matches("pic/[0-9a-f-]{36}\\.jpg"))return new WebResourceResponse("image/jpeg",null,new FileInputStream(new File(getFilesDir(),"pictures/"+path.substring(4))));
                     if(path.matches("art/[0-9a-f-]{36}\\.jpg")) return new WebResourceResponse("image/jpeg",null,
                         new FileInputStream(new File(getFilesDir(),"tracks/"+path.substring(4))));
                     if(!path.matches("[a-z0-9.-]+\\.(js|html|css|svg|webp)")) throw new IOException();
@@ -129,8 +141,9 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             event("library",deck.vault.library());event("stats",deck.stats());event("ready",true);
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
-    @Override public void onResume(){super.onResume();visible=true;monitor(watching);main.removeCallbacks(tick);tick.run();}
-    @Override public void onPause(){visible=false;monitor(watching);main.removeCallbacks(tick);super.onPause();}
+    @Override public void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();event("foreground",true);if(deck!=null){deck.backgroundVideo(false);deck.bubble.background(false);if(launchBubble){launchBubble=false;deck.bubble.enable(android.provider.Settings.canDrawOverlays(this));}}monitor(watching);main.removeCallbacks(tick);tick.run();}
+    @Override public void onStop(){super.onStop();if(deck!=null&&!isChangingConfigurations()){deck.backgroundVideo(true);deck.bubble.background(true);}}
+    @Override public void onPause(){visible=false;event("foreground",false);if(web!=null)web.onPause();monitor(watching);main.removeCallbacks(tick);super.onPause();}
     @Override public void onDestroy(){
         ready=false;main.removeCallbacksAndMessages(null);
         if(deck!=null){deck.ui=null;deck.screen.clearVideoTextureView(texture);}
@@ -154,7 +167,14 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     if(cmd.equals("ready")){if(!ready)intro.reveal(web,a.optBoolean("motion",true));ready=true;applyTopInset();initial();return;}
                     if(deck==null){event("toast","El reproductor se está iniciando");return;}
                     switch(cmd){
-                        case "search","collection","lyrics","feed","station","artistMeta" -> network(cmd,a);
+                        case "importUrl","search","collection","lyrics","feed","station","artistMeta" -> network(cmd,a);
+                        case "bubble" -> {
+                            if(a.optBoolean("on")&&!android.provider.Settings.canDrawOverlays(MainActivity.this)){
+                                launchBubble=true;
+                                startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_OVERLAY_PERMISSION,Uri.parse("package:"+getPackageName())));
+                            }else deck.bubble.enable(a.optBoolean("on"));
+                        }
+                        case "verseData" -> deck.verses.accept(a);
                         case "meter" -> monitor(a.optBoolean("on"));
                         case "translate" -> translate(a);
                         case "translator" -> {
@@ -167,7 +187,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         case "pick" -> {
                             int request=a.optInt("type");
                             lyricId=a.optString("id");
-                            Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(request==1?"audio/*":request==6?"video/*":"*/*")
+                            Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(request==1?"audio/*":request==7?"image/*":request==6?"video/*":"*/*")
                                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,request==1)
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                             startActivityForResult(open,request);
@@ -188,6 +208,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         }
                         case "output" -> startActivity(new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS));
                         case "texture" -> {
+                            halo=a.optBoolean("halo");
                             if(a.optInt("w")<1){texture.setVisibility(View.GONE);break;}
                             FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(a.getInt("w"),a.getInt("h"));
                             lp.leftMargin=a.getInt("x");lp.topMargin=a.getInt("y");
@@ -228,6 +249,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             try{
                 res.put("token",a.optInt("token")).put("id",a.optString("id"));
                 Object data=switch(cmd){
+                    case "importUrl" -> Catalog.imported(a.getString("id"));
                     case "search" -> Catalog.search(a.getString("q").trim(),a.optString("src"),a.optString("kind"));
                     case "feed" -> MusicFeed.load(a.optString("area"));
                     case "station" -> MusicFeed.radio(a.getString("videoId"));
@@ -250,6 +272,28 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
         if(result!=RESULT_OK || data==null || deck==null)return;
+        if(code==7){
+            Uri uri=data.getData(); String purpose=lyricId;
+            io.execute(()->{
+                try{
+                    var opts=new android.graphics.BitmapFactory.Options();
+                    opts.inJustDecodeBounds=true;
+                    try(var in=getContentResolver().openInputStream(uri)){android.graphics.BitmapFactory.decodeStream(in,null,opts);}
+                    opts.inSampleSize=1;
+                    while(Math.max(opts.outWidth,opts.outHeight)/opts.inSampleSize>1600)opts.inSampleSize*=2;
+                    opts.inJustDecodeBounds=false;
+                    android.graphics.Bitmap bmp;
+                    try(var in=getContentResolver().openInputStream(uri)){bmp=android.graphics.BitmapFactory.decodeStream(in,null,opts);}
+                    int side=Math.min(bmp.getWidth(),bmp.getHeight()),size=Math.min(side,purpose.equals("avatar")?384:960);
+                    var image=android.graphics.Bitmap.createScaledBitmap(android.graphics.Bitmap.createBitmap(bmp,(bmp.getWidth()-side)/2,(bmp.getHeight()-side)/2,side,side),size,size,true);
+                    String name=java.util.UUID.randomUUID()+".jpg";
+                    File dir=new File(getFilesDir(),"pictures");dir.mkdirs();
+                    try(var out=new FileOutputStream(new File(dir,name))){if(!image.compress(android.graphics.Bitmap.CompressFormat.JPEG,92,out))throw new IOException();}
+                    var msg=new JSONObject().put("id",purpose).put("url","pic/"+name);
+                    main.post(()->event("picture",msg));
+                }catch(Exception e){main.post(()->event("toast","No se pudo leer la imagen"));}
+            });return;
+        }
         if(code==6){
             if(deck.current().equals(lyricId))deck.watchLocal(data.getData());
             else event("toast","La canción ha cambiado. Vuelve a elegir el vídeo.");

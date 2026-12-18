@@ -1,18 +1,23 @@
-# Verificación de NyxBox 1.4.0
+# Verificación de NyxBox 1.5.0
 
-El APK de prueba corresponde a `io.github.boxhibi.nyxbox`, código 5, mínimo API 26 y destino API 36. Se compiló con JDK 21, SDK 37 y Gradle 9.7.1.
+El APK de prueba corresponde a `io.github.boxhibi.nyxbox`, código 6, mínimo API 26 y destino API 36. Se compiló con JDK 21, SDK 37 y Gradle 9.7.1.
 
 ## Resultados
 
 | Comprobación | Resultado |
 | --- | --- |
-| Paquete | Se verificó el APK de 6 699 943 bytes con apksigner. El certificado coincide con 1.3.0. |
-| Instalación | Se instaló la compilación de prueba sobre 1.3.0 en un emulador API 37 x86_64. Se reinstaló la compilación final y se abrió la bienvenida y el inicio. |
+| Paquete | Se verificó el APK de 6 725 606 bytes con apksigner. El certificado coincide con 1.4.0. |
+| Instalación | Se instaló la compilación de prueba sobre 1.4.0 en un emulador API 37 x86_64. Se reinstaló la compilación final y se verificaron el arranque en frío, la bienvenida y el regreso desde Inicio de Android con el mismo proceso. |
 | Reproducción | La prueba con archivos locales comprobó vídeo y audio simultáneos, identidad de la pista y posición al volver a audio, captura de muestras PCM, decodificación de portada y cálculo del color. |
 | Datos | Pasaron los casos de catálogo controlado, limpieza de título, descarga local, detección de archivo truncado, migración, cola, recuperación, posición, pausa y salto. |
 | Interfaz | Playwright comprobó tres tamaños, selección de vídeo alternativo, solicitud de archivo, carrusel, letra traducida y ocultación, pausa del espectro, arrastre del ecualizador y color desde la portada, además de los casos anteriores. |
 
+| Interfaz 1.5 | Se verificó que el contenedor y los controles de transporte permanecen al saltar de pista. Se comprobó la importación simulada por enlace, nombre, avatar, portada, gato sobre mosaico, campana, envío del comando flotante, estado suspendido y el recorte al 50 % de una palabra con LRC avanzado. |
+| Android 1.5 | Android registró los dos widgets. La instrumentación creó la vista nativa del segundo y verificó la lectura de marcas LRC. La primera compilación falló al reanudar antes de crear WebView. La APK final incluye la corrección. |
+
 ## Límites de las pruebas
+
+No se probó de extremo a extremo la burbuja sobre otras aplicaciones, la selección de fotos en una galería real, una importación por red ni la fluidez en un equipo físico de gama baja.
 
 Las pruebas usaron material local y respuestas controladas. No se confirmó la reproducción en línea, las descargas de proveedores reales, la disponibilidad de letras o de servicios de traducción ni las búsquedas externas. La prueba del widget comprobó portada y color en memoria. Falta comprobar su apariencia en un lanzador físico y la de la notificación en cada versión de Android. La prueba de interfaz comprueba la solicitud al selector de vídeos del teléfono. El clip local de la instrumentación se inyectó directamente en el reproductor.
 
@@ -52,7 +57,7 @@ adb shell am instrument -w io.github.boxhibi.nyxbox.test/io.github.boxhibi.nyxbo
 Resultado observado en el emulador
 
 ```text
-OK: feed, offline download, truncation, migration, reorder, recovery, position, pause and skip, chart, video + audio, PCM, cover + tint, title
+OK: feed, offline download, truncation, migration, reorder, recovery, position, pause and skip, chart, video + audio, PCM, cover + tint, title, lyrics widget
 ```
 
 Las dos últimas comprobaciones son opcionales. Se activan cuando la caché privada de la aplicación contiene `test-chart.json` con una respuesta de listas que incluya álbumes, listas y artistas, o `test-video.mp4` con una pista de vídeo sin audio. Los archivos de prueba no se distribuyen en el APK.
@@ -70,5 +75,5 @@ En el entorno de desarrollo original se usó la caché local de dependencias por
 SHA-256 del APK probado
 
 ```text
-5c905b1f3288d0651792b2f28d557762aa879ad5616fc3ed46732c2f661c1933
+5c2d44852899f01aacc518cd3a20bb9e4c8901add75e5a84e0cee05f64461775
 ```

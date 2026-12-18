@@ -5,6 +5,7 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE"/>
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <application android:icon="@mipmap/launcher" android:label="NyxBox" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/NyxTheme">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
             android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|uiMode"
@@ -18,5 +19,6 @@
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService"/></intent-filter>
         </service>
         <receiver android:name=".NowWidget" android:exported="false" android:label="NyxBox"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/></receiver>
+        <receiver android:name=".VerseWidget" android:exported="false" android:label="NyxBox · Letras"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/verse_info"/></receiver>
     </application>
 </manifest>
