@@ -22,6 +22,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     TextureView texture;
     Deck deck;
     boolean ready,visible,bound;
+    int topInset;
+    void applyTopInset(){
+        if(ready)event("inset",Math.round(topInset/getResources().getDisplayMetrics().density));
+    }
     String export="",lyricId="";
     int seen=-1;
     final Runnable tick=new Runnable(){
@@ -36,19 +40,25 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);
         frame=new FrameLayout(this);
-        frame.setBackgroundColor(Color.rgb(15,14,22));
+        frame.setBackgroundColor(Color.BLACK);
         web=new WebView(this);
-        web.setBackgroundColor(Color.rgb(15,14,22));
+        web.setBackgroundColor(Color.BLACK);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         frame.addView(web);
         texture=new TextureView(this);
         texture.setVisibility(View.GONE);
         frame.addView(texture,new FrameLayout.LayoutParams(1,1));
+        if(Build.VERSION.SDK_INT>=30){
+            getWindow().setDecorFitsSystemWindows(false);
+            getWindow().setStatusBarColor(Color.TRANSPARENT);
+        }
         setContentView(frame);
         frame.setOnApplyWindowInsetsListener((v,insets)->{
             if(Build.VERSION.SDK_INT>=30){
                 var b=insets.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
-                v.setPadding(b.left,b.top,b.right,b.bottom);
+                topInset=b.top;
+                v.setPadding(b.left,0,b.right,b.bottom);
+                applyTopInset();
                 return WindowInsets.CONSUMED;
             }
             return insets;
@@ -70,9 +80,9 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 try{
                     if(path.matches("art/[0-9a-f-]{36}\\.jpg")) return new WebResourceResponse("image/jpeg",null,
                         new FileInputStream(new File(getFilesDir(),"tracks/"+path.substring(4))));
-                    if(!path.matches("[a-z0-9.-]+\\.(js|html|css|svg)")) throw new IOException();
+                    if(!path.matches("[a-z0-9.-]+\\.(js|html|css|svg|webp)")) throw new IOException();
                     String mime=path.endsWith(".html")?"text/html":path.endsWith(".js")?"application/javascript":
-                        path.endsWith(".svg")?"image/svg+xml":"text/css";
+                        path.endsWith(".webp")?"image/webp":path.endsWith(".svg")?"image/svg+xml":"text/css";
                     return new WebResourceResponse(mime,"UTF-8",getAssets().open(path));
                 }catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));}
             }
@@ -113,7 +123,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 if(isDestroyed())return;
                 try{
                     JSONObject a=new JSONObject(json);
-                    if(cmd.equals("ready")){ready=true;initial();return;}
+                    if(cmd.equals("ready")){ready=true;applyTopInset();initial();return;}
                     if(deck==null){event("toast","El reproductor se está iniciando");return;}
                     switch(cmd){
                         case "search","collection","lyrics" -> network(cmd,a);

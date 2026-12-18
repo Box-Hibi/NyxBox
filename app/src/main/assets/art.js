@@ -1,11 +1,15 @@
 'use strict';
 const icons={
+ skip:'M12 12l-8 6q-2 1-2-1V7q0-2 2-1l8 6V7q0-2 2-1l8 5q1.5 1 0 2l-8 5q-2 1-2-1z',
+ rewind:'M12 12l8 6q2 1 2-1V7q0-2-2-1l-8 6V7q0-2-2-1l-8 5q-1.5 1 0 2l8 5q2 1 2-1z',
+ spark:'M12 1Q12 12 23 12Q12 12 12 23Q12 12 1 12Q12 12 12 1',
+ expand:'M4 10V4h6m4 16h6v-6M20 4l-7 7M4 20l6-6',
  home:'M3 10 12 3l9 7v9q0 2-2 2h-4v-7H9v7H5q-2 0-2-2z',
  search:'M17 17l4 4M18.5 10.8a7.7 7.7 0 1 1-15.4 0 7.7 7.7 0 1 1 15.4 0',
  library:'M4 4v16M9 4v16M14 5l4-1 3 15-4 1z',
  user:'M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0',
  play:'M6 4Q6 2 8 3L21 11Q22 12 21 13L8 21Q6 22 6 20Z',
- pause:'M5 3h5v18H5zM14 3h5v18h-5z',
+ pause:'M5 5Q5 3 7 3H8Q10 3 10 5V19Q10 21 8 21H7Q5 21 5 19ZM14 5Q14 3 16 3H17Q19 3 19 5V19Q19 21 17 21H16Q14 21 14 19Z',
  next:'M4 4 16 12 4 20zM18 4h2v16h-2z',prev:'M20 4 8 12l12 8zM4 4h2v16H4z',
  heart:'M12 21C9 18 2 14 2 8.5 2 3 9 1 12 6c3-5 10-3 10 2.5C22 14 15 18 12 21Z',
  more:'M5 12h.1M12 12h.1M19 12h.1',back:'m15 5-7 7 7 7',arrow:'m9 5 7 7-7 7',down:'m5 9 7 7 7-7',
@@ -35,7 +39,7 @@ function icon(key,filled=false,size=23){
  const solid=filled||['play','pause','next','prev','star'].includes(key);
  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${solid?'currentColor':'none'}" stroke="currentColor" stroke-width="${key==='more'?3.6:solid?1:1.8}" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[key]||icons.music}"/></svg>`;
 }
-const logo='<svg width="35" height="35" viewBox="0 0 40 40"><path d="M6 29V12Q6 6 11 11L29 29Q34 34 34 28V11" stroke="var(--accent)" stroke-width="5.5" stroke-linecap="round" fill="none"/><path fill="#a6ffdf" d="M23 2Q23 8 29 8Q23 8 23 14Q23 8 17 8Q23 8 23 2M17 26Q17 32 23 32Q17 32 17 38Q17 32 11 32Q17 32 17 26"/></svg>';
+const logo='<svg width="35" height="35" viewBox="0 0 40 40"><path d="M6 29V12Q6 6 11 11L29 29Q34 34 34 28V11" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" fill="none"/><path fill="var(--accent)" d="M23 2Q23 8 29 8Q23 8 23 14Q23 8 17 8Q23 8 23 2M17 26Q17 32 23 32Q17 32 17 38Q17 32 11 32Q17 32 17 26"/></svg>';
 const palettes=[
  ['#151334','#8049bb','#ff8d87','#ffe8c6','#381e59','#271841','#110f28'],
  ['#061837','#086e84','#94efcf','#dffff1','#1b5366','#143b4b','#081a31'],
@@ -45,42 +49,6 @@ const palettes=[
  ['#221536','#9c516e','#ecd38c','#fffadb','#7a4a48','#422540','#25142d']
 ];
 function hash(t){let h=7;for(const c of String(t))h=(h*31+c.charCodeAt(0))>>>0;return h}
-const canvases=new Map();
-function landscape(n=0,wide=false){
- const index=n+'_'+wide;if(canvases.has(index))return canvases.get(index);
- const p=palettes[n%palettes.length],w=wide?800:560,h=wide?460:560,x=wide?586:285,y=h*.405,r=wide?88:98;
- let seed=9137+n*508;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
- let s=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="a" x2="0" y2="1"><stop stop-color="${p[0]}"/><stop offset=".37" stop-color="${p[1]}"/><stop offset=".65" stop-color="${p[2]}"/><stop offset="1" stop-color="${p[6]}"/></linearGradient><linearGradient id="b" x2="0" y2="1"><stop stop-color="${p[3]}"/><stop offset="1" stop-color="${p[2]}"/></linearGradient><radialGradient id="g"><stop stop-color="${p[3]}" stop-opacity=".6"/><stop offset="1" stop-color="${p[2]}" stop-opacity="0"/></radialGradient></defs><path fill="url(#a)" d="M0 0H${w}V${h}H0Z"/>`;
- for(let i=0;i<135;i++)s+=`<circle cx="${~~(rand()*w)}" cy="${~~(rand()*h*.54)}" r="${(rand()*1.8).toFixed(1)}" fill="#fff" opacity="${rand().toFixed(2)}"/>`;
- s+=`<circle cx="${x}" cy="${y}" r="${r*2.15}" fill="url(#g)"/><circle cx="${x}" cy="${y}" r="${r}" fill="url(#b)"/>`;
- for(let i=0;i<4;i++)s+=`<ellipse cx="${x}" cy="${y}" rx="${r+15+i*14}" ry="${r+15+i*14}" stroke="${p[3]}" opacity=".29" fill="none"/>`;
- if(n%3===1)s+=`<ellipse cx="${x}" cy="${y}" rx="203" ry="28" fill="none" stroke="${p[3]}" stroke-width="8" transform="rotate(-19 ${x} ${y})"/>`;
- for(let i=0;i<6;i++){
-  const a=~~(rand()*w),b=~~(rand()*h*.35);
-  s+=`<path d="M${a} ${b}l-80 35" stroke="white" opacity=".45"/><circle cx="${a}" cy="${b}" r="2" fill="white"/>`;
- }
- for(let k=0;k<3;k++){
-  let d='M0 '+h;
-  for(let i=0;i<=w+20;i+=15){
-   let v=h*(.42+.09*k)+Math.max(0,1-Math.abs(x-i)/230)*h*.19+Math.sin(i/57+k*3)*25+rand()*24;
-   d+='L'+i+' '+~~v;
-  }
-  s+=`<path d="${d}V${h}Z" fill="${p[k+4]}"/>`;
- }
- s+=`<path fill="${p[5]}" d="M0 ${h*.71}H${w}V${h}H0Z"/>`;
- for(let i=0;i<160;i++){
-  const t=rand(),a=x+(rand()-.5)*(96+205*t);
-  s+=`<path d="M${~~a} ${~~(h*(.71+.29*t))}h${~~(rand()*42)}" stroke="${p[i%2+2]}" opacity="${(.65-t*.55).toFixed(2)}" stroke-width="2"/>`;
- }
- for(let side=0;side<2;side++){
-  let edge=side?w:0,dir=side?-1:1;
-  const span=side?w*.22:w*.47;
-  s+=`<path fill="${p[6]}" d="M${edge} ${h*.64}l${span*dir} ${h*.31}v${h}H${edge}Z"/>`;
-  for(let i=0;i<27;i++){
-   let f=rand(),height=~~((.15+rand()*.27)*(1-f)*h)+15;
-   s+=`<path fill="${p[6]}" transform="translate(${~~(edge+dir*span*f)} ${~~(h*(.65+.31*f))}) scale(${height/100})" d="M0 -100L-12 -56L-6 -59L-18 -30L-10 -32L-23 0H23L10 -32L18 -30L6 -59L12 -56Z"/>`;
-  }
- }
- const result='data:image/svg+xml;charset=UTF-8,'+encodeURIComponent(s+'</svg>');
- canvases.set(index,result);return result;
+function landscape(n=0){
+ return 'cover'+(Math.abs(Math.floor(Number(n)||0))%3)+'.webp';
 }
