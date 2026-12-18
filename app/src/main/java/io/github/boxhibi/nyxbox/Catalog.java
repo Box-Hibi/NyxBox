@@ -101,15 +101,16 @@ final class Catalog extends Downloader {
             case "album" -> "music_albums";
             case "list" -> "music_playlists";
             case "video" -> "music_videos";
+            case "clips" -> "videos";
             default -> "music_songs";
         };
         if(src.equals("sc")) filter=type.equals("artist")?"users":type.equals("song")?"tracks":"playlists";
         if(src.equals("bc")) filter="all";
         try{
             JSONArray a=query(provider,q,filter);
-            if(type.equals("video"))for(int i=0;i<a.length();i++)a.getJSONObject(i).put("clip",true);
-            if(a.length()>0 || provider!=ServiceList.YouTube || type.equals("video")) return a;
-        } catch(Exception e){if(provider!=ServiceList.YouTube || type.equals("video")) throw e;}
+            if(type.equals("video")||type.equals("clips"))for(int i=0;i<a.length();i++)a.getJSONObject(i).put("clip",true);
+            if(a.length()>0 || provider!=ServiceList.YouTube || type.equals("video")||type.equals("clips")) return a;
+        } catch(Exception e){if(provider!=ServiceList.YouTube || type.equals("video")||type.equals("clips")) throw e;}
         return query(provider,q,type.equals("artist")?"channels":type.equals("song")?"videos":"playlists");
     }
     static JSONArray query(StreamingService p,String q,String filter) throws Exception {

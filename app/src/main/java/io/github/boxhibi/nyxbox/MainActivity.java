@@ -29,6 +29,20 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     }
     String export="",lyricId="";
     int seen=-1;
+    boolean watching;
+    final Runnable sample=new Runnable(){
+        public void run(){
+            if(!visible||!watching)return;
+            if(deck!=null&&deck.player.isPlaying()&&SystemClock.elapsedRealtime()-deck.meter.captured<350)
+                event("spectrum",JSONObject.wrap(deck.meter.levels));
+            main.postDelayed(this,56);
+        }
+    };
+    void monitor(boolean enabled){
+        watching=enabled;main.removeCallbacks(sample);
+        if(deck!=null)deck.meter.listening=enabled&&visible;
+        if(visible&&enabled)sample.run();
+    }
     final Runnable tick=new Runnable(){
         public void run(){
             if(!visible)return;
@@ -77,6 +91,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         frame.addView(web,0);
         texture=new TextureView(this);
         texture.setVisibility(View.GONE);
+        texture.setOpaque(false);
         frame.addView(texture,1,new FrameLayout.LayoutParams(1,1));
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
@@ -104,7 +119,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         bound=bindService(new Intent(this,Deck.class).setAction("nyx.local"),this,BIND_AUTO_CREATE);
     }
     @Override public void onServiceConnected(ComponentName name,IBinder binder){
-        deck=((Deck.Link)binder).get();deck.ui=this;deck.player.setVideoTextureView(texture);initial();
+        deck=((Deck.Link)binder).get();deck.ui=this;deck.screen.setVideoTextureView(texture);initial();
     }
     @Override public void onServiceDisconnected(ComponentName name){deck=null;seen=-1;}
     void initial(){
@@ -114,11 +129,11 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             event("library",deck.vault.library());event("stats",deck.stats());event("ready",true);
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
-    @Override public void onResume(){super.onResume();visible=true;main.removeCallbacks(tick);tick.run();}
-    @Override public void onPause(){visible=false;main.removeCallbacks(tick);super.onPause();}
+    @Override public void onResume(){super.onResume();visible=true;monitor(watching);main.removeCallbacks(tick);tick.run();}
+    @Override public void onPause(){visible=false;monitor(watching);main.removeCallbacks(tick);super.onPause();}
     @Override public void onDestroy(){
         ready=false;main.removeCallbacksAndMessages(null);
-        if(deck!=null){deck.ui=null;deck.player.clearVideoTextureView(texture);}
+        if(deck!=null){deck.ui=null;deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
         io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
     }
@@ -140,11 +155,19 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     if(deck==null){event("toast","El reproductor se está iniciando");return;}
                     switch(cmd){
                         case "search","collection","lyrics","feed","station","artistMeta" -> network(cmd,a);
+                        case "meter" -> monitor(a.optBoolean("on"));
+                        case "translate" -> translate(a);
+                        case "translator" -> {
+                            Intent translator=new Intent("android.intent.action.TRANSLATE").putExtra(Intent.EXTRA_TEXT,a.getString("text"));
+                            try{startActivity(translator);}catch(ActivityNotFoundException absent){
+                                startActivity(Intent.createChooser(new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT,a.getString("text")),"Elegir traductor"));
+                            }
+                        }
                         case "stats" -> event("stats",deck.stats());
                         case "pick" -> {
                             int request=a.optInt("type");
                             lyricId=a.optString("id");
-                            Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(request==1?"audio/*":"*/*")
+                            Intent open=new Intent(Intent.ACTION_OPEN_DOCUMENT).setType(request==1?"audio/*":request==6?"video/*":"*/*")
                                 .addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE,request==1)
                                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION|Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                             startActivityForResult(open,request);
@@ -160,7 +183,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         case "open" -> {
                             String url=a.getString("url");
                             if(Catalog.supported(url) || url.startsWith("https://github.com/Box-Hibi/NyxBox") ||
-                                url.startsWith("https://open.spotify.com/search/") || url.startsWith("https://music.apple.com/"))
+                                url.startsWith("https://vimeo.com/search?") || url.startsWith("https://www.dailymotion.com/search/") || url.startsWith("https://open.spotify.com/search/") || url.startsWith("https://music.apple.com/"))
                                 startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
                         }
                         case "output" -> startActivity(new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS));
@@ -168,13 +191,32 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             if(a.optInt("w")<1){texture.setVisibility(View.GONE);break;}
                             FrameLayout.LayoutParams lp=new FrameLayout.LayoutParams(a.getInt("w"),a.getInt("h"));
                             lp.leftMargin=a.getInt("x");lp.topMargin=a.getInt("y");
-                            texture.setLayoutParams(lp);texture.setVisibility(View.VISIBLE);
+                            texture.setLayoutParams(lp);
+                            android.graphics.Matrix matrix=new android.graphics.Matrix();
+                            float ratio=(float)a.optDouble("aspect",1.77778)*lp.height/lp.width;
+                            matrix.setScale(Math.max(1,ratio),Math.max(1,1/ratio),lp.width*.5f,lp.height*.5f);
+                            texture.setTransform(matrix);
+                            texture.animate().cancel();
+                            if(texture.getVisibility()!=View.VISIBLE){texture.setAlpha(0f);texture.setVisibility(View.VISIBLE);}
+                            texture.animate().alpha(a.optBoolean("show",true)?1f:.001f).setDuration(180).start();
                         }
                         default -> deck.command(cmd,a);
                     }
                 }catch(Exception e){event("toast","No se pudo completar la acción");}
             });
         }
+    }
+    void translate(JSONObject args){
+        String id=args.optString("id");
+        java.util.concurrent.atomic.AtomicBoolean done=new java.util.concurrent.atomic.AtomicBoolean();
+        java.util.function.Consumer<String> result=text->main.post(()->{
+            if(!done.compareAndSet(false,true))return;
+            try{event("translation",new JSONObject().put("id",id).put("text",text));}catch(Exception ignored){}
+        });
+        main.postDelayed(()->result.accept(""),12000);
+        if(Build.VERSION.SDK_INT<31){result.accept("");return;}
+        try{DeviceTranslation.run(this,args.optString("from"),args.optString("text"),result);}
+        catch(Exception failure){result.accept("");}
     }
     Future<?> searchTask;
     void network(String cmd,JSONObject a){
@@ -192,7 +234,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     case "artistMeta" -> Catalog.artistMeta(a.getString("id"));
                     case "collection" -> a.optBoolean("artist")?MusicFeed.artistPage(a):a.has("browse")?MusicFeed.collection(a.getString("browse")):
                         Catalog.collection(a.getString("id"),a.optBoolean("artist"));
-                    default -> Catalog.lyrics(a.getString("title"),a.optString("artist"),a.optLong("duration"));
+                    default -> MusicFeed.words(a);
                 };
                 res.put("data",data);
             }catch(Exception | LinkageError e){try{res.put("error",true);}catch(Exception ignored){}}
@@ -208,6 +250,11 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
         if(result!=RESULT_OK || data==null || deck==null)return;
+        if(code==6){
+            if(deck.current().equals(lyricId))deck.watchLocal(data.getData());
+            else event("toast","La canción ha cambiado. Vuelve a elegir el vídeo.");
+            return;
+        }
         Vault vault=deck.vault;
         if(code==1)event("toast","Leyendo tu música…");
         io.execute(()->{

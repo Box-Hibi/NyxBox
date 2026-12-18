@@ -1,9 +1,14 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/surface" android:padding="12dp">
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widgetBg" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:orientation="horizontal" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="match_parent"  android:padding="12dp">
+    <ImageView android:id="@+id/cover" android:layout_width="48dp" android:layout_height="48dp" android:layout_marginEnd="12dp" android:contentDescription="Portada"/>
     <LinearLayout android:id="@+id/info" android:orientation="vertical" android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content">
-        <TextView android:id="@+id/title" android:textSize="16sp" android:textStyle="bold" android:singleLine="true" android:textColor="#ffffff" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-        <TextView android:id="@+id/artist" android:textSize="12sp" android:singleLine="true" android:textColor="#c8bcf3" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <TextView android:id="@+id/title" android:textSize="16sp" android:textStyle="bold" android:singleLine="true" android:ellipsize="end" android:textColor="#ffffff" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+        <TextView android:id="@+id/artist" android:textSize="12sp" android:singleLine="true" android:ellipsize="end" android:textColor="#c8bcf3" android:layout_width="match_parent" android:layout_height="wrap_content"/>
     </LinearLayout>
     <ImageView android:id="@+id/prev" android:src="@android:drawable/ic_media_previous" android:contentDescription="Anterior" android:padding="8dp" android:layout_width="42dp" android:layout_height="46dp"/>
     <ImageView android:id="@+id/toggle" android:src="@android:drawable/ic_media_play" android:contentDescription="Reproducir o pausar" android:padding="8dp" android:layout_width="42dp" android:layout_height="46dp"/>
     <ImageView android:id="@+id/next" android:src="@android:drawable/ic_media_next" android:contentDescription="Siguiente" android:padding="8dp" android:layout_width="42dp" android:layout_height="46dp"/>
 </LinearLayout>
+
+</FrameLayout>

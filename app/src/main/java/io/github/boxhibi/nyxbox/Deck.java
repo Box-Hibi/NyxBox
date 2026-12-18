@@ -5,7 +5,7 @@ import android.content.*;
 import android.media.audiofx.*;
 import android.net.Uri;
 import android.os.*;
-import android.view.TextureView;
+
 import androidx.media3.common.*;
 import androidx.media3.datasource.*;
 import android.net.ConnectivityManager;
@@ -13,12 +13,13 @@ import androidx.media3.database.StandaloneDatabaseProvider;
 import androidx.media3.datasource.cache.*;
 import androidx.media3.exoplayer.ExoPlayer;
 import androidx.media3.exoplayer.DefaultLoadControl;
-import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
+
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
-import androidx.media3.exoplayer.source.MediaSource;
-import androidx.media3.exoplayer.source.MergingMediaSource;
-import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
+
+
+
 import androidx.media3.session.*;
 import java.io.IOException;
 import java.util.*;
@@ -47,23 +48,25 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     volatile boolean low;
     String error="";
     volatile int videoHeight=720;
-    static boolean isVideo(MediaItem item){
-        if(item==null||item.localConfiguration==null)return false;
-        String mode=item.localConfiguration.uri.getHost();
-        return "video".equals(mode)||"mux".equals(mode);
-    }
-    static final class MediaFactory implements MediaSource.Factory {
-        final DefaultMediaSourceFactory base;
-        MediaFactory(DefaultMediaSourceFactory base){this.base=base;}
-        @Override public MediaFactory setDrmSessionManagerProvider(DrmSessionManagerProvider p){base.setDrmSessionManagerProvider(p);return this;}
-        @Override public MediaFactory setLoadErrorHandlingPolicy(LoadErrorHandlingPolicy p){base.setLoadErrorHandlingPolicy(p);return this;}
-        @Override public int[] getSupportedTypes(){return base.getSupportedTypes();}
-        @Override public MediaSource createMediaSource(MediaItem item){
-            if(!isVideo(item)||!"video".equals(item.localConfiguration.uri.getHost()))return base.createMediaSource(item);
-            Uri audio=item.localConfiguration.uri.buildUpon().authority("audio").build();
-            return new MergingMediaSource(true,true,base.createMediaSource(item),base.createMediaSource(item.buildUpon().setUri(audio).build()));
+    ExoPlayer screen;
+    private String visualId="",visualTrack="";
+    boolean alternate,videoReady;
+    long visualOffset;
+    final Meter meter=new Meter();
+    final Runnable syncScreen=new Runnable(){
+        @Override public void run(){
+            main.removeCallbacks(this);
+            if(visualId.isEmpty())return;
+            long desired=Math.max(0,player.getCurrentPosition()+visualOffset);
+            boolean inside=screen.getDuration()<=0||desired<screen.getDuration();
+            if(inside&&screen.getPlaybackState()!=Player.STATE_BUFFERING&&Math.abs(screen.getCurrentPosition()-desired)>320)
+                screen.seekTo(desired);
+            screen.setPlayWhenReady(inside&&player.isPlaying()&&player.getCurrentPosition()+visualOffset>=0);
+            if(!screen.getPlaybackParameters().equals(player.getPlaybackParameters()))
+                screen.setPlaybackParameters(player.getPlaybackParameters());
+            main.postDelayed(this,350);
         }
-    }
+    };
     int rev=1;
     int failures,generation;
     boolean recovering;
@@ -157,8 +160,31 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             @Override public long getRetryDelayMsFor(LoadErrorHandlingPolicy.LoadErrorInfo info){return C.TIME_UNSET;}
         };
         var load=new DefaultLoadControl.Builder().setBufferDurationsMs(12000,40000,700,1600).build();
-        player=new ExoPlayer.Builder(this).setLoadControl(load)
-            .setMediaSourceFactory(new MediaFactory(new DefaultMediaSourceFactory(sources).setLoadErrorHandlingPolicy(policy)))
+        var renderers=new androidx.media3.exoplayer.DefaultRenderersFactory(this){
+            @Override protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context c,boolean floating,boolean params){
+                return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c)
+                    .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[]{
+                        new androidx.media3.exoplayer.audio.TeeAudioProcessor(meter)}).build();
+            }
+        };
+        var notices=new DefaultMediaNotificationProvider.Builder(this).build();
+        notices.setSmallIcon(R.drawable.cat_notice);setMediaNotificationProvider(notices);
+        screen=new ExoPlayer.Builder(this).setMediaSourceFactory(new DefaultMediaSourceFactory(sources).setLoadErrorHandlingPolicy(policy)).build();
+        screen.setVolume(0);
+        screen.setTrackSelectionParameters(screen.getTrackSelectionParameters().buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_AUDIO,true).build());
+        screen.addListener(new Player.Listener(){
+            @Override public void onRenderedFirstFrame(){if(!visualId.isEmpty()){videoReady=true;changed();}}
+            @Override public void onVideoSizeChanged(VideoSize size){
+                if(size.height>0){aspect=size.width*size.pixelWidthHeightRatio/size.height;changed();}
+            }
+            @Override public void onPlayerError(PlaybackException e){
+                if(visualId.isEmpty())return;
+                if(!alternate){loadVisual(true);return;}
+                toggleVideo(false);notifyUi("Vídeo no disponible. La canción sigue sonando.");
+            }
+        });
+        player=new ExoPlayer.Builder(this,renderers).setLoadControl(load)
+            .setMediaSourceFactory(new DefaultMediaSourceFactory(sources).setLoadErrorHandlingPolicy(policy))
             .setAudioAttributes(AudioAttributes.DEFAULT,true).setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL).build();
         player.setSkipSilenceEnabled(prefs.getBoolean("skipSilence",false));
@@ -189,6 +215,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         return super.onStartCommand(i,flags,startId);
     }
     MediaItem item(JSONObject song, boolean asVideo) throws Exception {
+        song=Titles.clean(song);
         String id=song.getString("id");
         Uri address=new Uri.Builder().scheme("nyx").authority(asVideo?"video":"audio").appendQueryParameter("id",id).build();
         MediaMetadata.Builder meta=new MediaMetadata.Builder().setTitle(song.getString("title")).setArtist(song.optString("artist"))
@@ -210,7 +237,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
                 if(i<idx)adjusted--;else if(i==idx)pos=0;
                 continue;
             }
-            tracks.add(item(song,visual&&i==idx));
+            tracks.add(item(song,false));
         }
         idx=adjusted;
         if(list.length()!=tracks.size()){
@@ -222,6 +249,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         error="";cancelRecovery();
         player.setMediaItems(tracks,Math.max(0,Math.min(idx,tracks.size()-1)),pos);
         if(play){player.prepare(); player.play();}
+        toggleVideo(visual);
     }
     JSONObject at(int i) throws Exception {
         return new JSONObject((String)player.getMediaItemAt(i).localConfiguration.tag);
@@ -269,7 +297,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             .put("play",player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)
             .put("shuffle",player.getShuffleModeEnabled()).put("repeat",player.getRepeatMode())
             .put("speed",player.getPlaybackParameters().speed).put("low",low).put("sleep",endTrack?-1:sleepAt)
-            .put("error",error).put("video",isVideo(player.getCurrentMediaItem())).put("height",videoHeight)
+            .put("error",error).put("video",!visualId.isEmpty()).put("videoReady",videoReady).put("aspect",aspect).put("videoOffset",visualOffset).put("tint",art.tint).put("height",videoHeight)
             .put("skipSilence",player.getSkipSilenceEnabled());
         var f=player.getAudioFormat();
         if(f!=null) o.put("format",String.valueOf(f.sampleMimeType).replace("audio/","").toUpperCase(Locale.ROOT))
@@ -277,11 +305,14 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         if(seen!=rev)o.put("queue",queue());
         return o;
     }
+    final CoverStore art=new CoverStore();
     void changed(){
+        art.update(this);
         if(ui!=null) try{ui.event("state",state(rev));}catch(Exception ignored){}
         NowWidget.refresh(this,player);
     }
     @Override public void onEvents(Player p,Player.Events events){
+        if(!visualId.isEmpty()&&events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED))syncScreen.run();
         if(events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_MEDIA_ITEM_TRANSITION,
                 Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,Player.EVENT_REPEAT_MODE_CHANGED,Player.EVENT_TIMELINE_CHANGED))scheduleWarm();
         if(events.contains(Player.EVENT_TIMELINE_CHANGED)){
@@ -295,6 +326,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         }
     }
     @Override public void onMediaItemTransition(MediaItem i,int reason){
+        if(!visualTrack.isEmpty()&&!current().equals(visualTrack))toggleVideo(false);
         cancelRecovery();
         error="";
         if(endTrack && (reason==Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason==Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)){
@@ -307,12 +339,6 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     }
     @Override public void onPlayerError(PlaybackException e){
         String id=current();
-        if(isVideo(player.getCurrentMediaItem())){
-            if("video".equals(player.getCurrentMediaItem().localConfiguration.uri.getHost())){
-                try{switchMode("mux");return;}catch(Exception ignored){}
-            }
-            try{toggleVideo(false);notifyUi("El vídeo no está disponible. Vuelvo al audio.");return;}catch(Exception ignored){}
-        }
         if(id.startsWith("https://") && player.getPlayWhenReady() && failures<2 && !vault.audio(id).isFile()){
             int attempt=++failures;
             Catalog.recover(id,low,attempt);
@@ -331,16 +357,30 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         player.pause();notifyUi(error);changed();
     }
     void notifyUi(String msg){if(ui!=null)ui.event("toast",msg);}
-    void toggleVideo(boolean yes) throws Exception {switchMode(yes?"video":"audio");}
-    void switchMode(String mode) throws Exception {
-        int i=player.getCurrentMediaItemIndex();
-        if(i<0 || i>=player.getMediaItemCount()) return;
-        long pos=player.getCurrentPosition();
-        boolean autoplay=player.getPlayWhenReady();
-        MediaItem active=player.getMediaItemAt(i);
-        Uri uri=active.localConfiguration.uri.buildUpon().authority(mode).build();
-        player.replaceMediaItem(i,active.buildUpon().setUri(uri).build());
-        player.seekTo(i,pos);player.prepare();player.setPlayWhenReady(autoplay);
+    float aspect=16f/9;
+    void toggleVideo(boolean yes){
+        if(yes){watch(current());return;}
+        main.removeCallbacks(syncScreen);
+        visualTrack=visualId="";videoReady=false;
+        screen.stop();screen.clearMediaItems();changed();
+    }
+    void watchLocal(Uri uri){
+        if(current().isEmpty()||uri==null||!"content".equals(uri.getScheme()))return;
+        visualId=uri.toString();visualTrack=current();visualOffset=0;
+        alternate=true;videoReady=false;aspect=16f/9;
+        screen.setMediaItem(MediaItem.fromUri(uri),player.getCurrentPosition());
+        screen.prepare();syncScreen.run();changed();
+    }
+    void watch(String url){
+        if(current().isEmpty()||!Catalog.supported(url))return;
+        visualId=url;visualTrack=current();visualOffset=0;
+        loadVisual(false);
+    }
+    private void loadVisual(boolean mux){
+        alternate=mux;videoReady=false;aspect=16f/9;
+        Uri uri=new Uri.Builder().scheme("nyx").authority(mux?"mux":"video").appendQueryParameter("id",visualId).build();
+        screen.setMediaItem(MediaItem.fromUri(uri),Math.max(0,player.getCurrentPosition()+visualOffset));
+        screen.prepare();syncScreen.run();changed();
     }
     void play(){
         cancelRecovery();error="";
@@ -363,11 +403,13 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             case "clear" -> {if(n>0){player.removeMediaItems(i+1,n);player.removeMediaItems(0,i);}}
             case "shuffle" -> player.setShuffleModeEnabled(!player.getShuffleModeEnabled());
             case "repeat" -> player.setRepeatMode((player.getRepeatMode()+1)%3);
-            case "video" -> toggleVideo(!isVideo(player.getCurrentMediaItem()));
+            case "video" -> toggleVideo(visualId.isEmpty());
+            case "clip" -> {if(current().equals(arg.optString("track")))watch(arg.getString("url"));}
+            case "offsetVideo" -> {visualOffset=Math.max(-60000,Math.min(60000,visualOffset+j));syncScreen.run();changed();}
             case "height" -> {
                 videoHeight=j==360||j==1080?j:720;
                 prefs.edit().putInt("height",videoHeight).apply();
-                if(isVideo(player.getCurrentMediaItem()))toggleVideo(true);
+                if(!visualId.isEmpty()&&!visualId.startsWith("content:"))loadVisual(false);
             }
             case "silence" -> {
                 player.setSkipSilenceEnabled(!player.getSkipSilenceEnabled());
@@ -441,6 +483,6 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         cancelRecovery();warmGeneration++;
         CacheWriter task=writer;if(task!=null)task.cancel();prefetch.shutdownNow();
         main.removeCallbacksAndMessages(null);downloads.shutdownNow();save(true);
-        releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();
+        art.stop();screen.release();releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();
     }
 }

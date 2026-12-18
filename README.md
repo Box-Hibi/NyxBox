@@ -1,10 +1,19 @@
-# NyxBox 1.3.0
+# NyxBox 1.4.0
 
 Reproductor para Android con interfaz en español, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. NyxBox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
 
 [Mapa de pantallas y comparación con Mochy](docs/EXPERIENCIA.md) · [Pruebas y limitaciones](docs/PRUEBAS.md) · [Licencia](LICENSE)
 
-## Cambios en la versión de prueba
+## Novedades de la 1.4.0
+
+- El audio conserva la pista y la posición cuando cambias a vídeo. En el ajuste de vídeo puedes elegir el encuadre y adelantar o retrasar el clip en pasos de medio segundo.
+- En el menú de la canción actual, **Buscar videoclip** permite elegir otra coincidencia de YouTube Music o YouTube. Vimeo y Dailymotion se abren fuera de la aplicación. **Elegir vídeo del teléfono** permite reproducir un archivo local en silencio sobre el audio actual.
+- Inicio avanza automáticamente por las portadas. Las listas usan la portada de un tema o un mosaico cuando hay cuatro distintas. Los títulos largos se desplazan y se conservan los nombres originales del catálogo.
+- En **Personalizar**, cambia el acento con un selector de tono y código hexadecimal o usa el de la portada o el neutro. La onda avanza durante la reproducción. Las barras y el ecualizador muestran las frecuencias del audio decodificado. Arrastra los puntos de la curva para ajustar las cinco bandas.
+- **Letra** usa la portada difuminada y oculta los controles tras tres segundos. Toca para recuperarlos. El icono de idioma abre la traducción al español cuando Android dispone del servicio. La importación LRC está dentro de **Aa**.
+- El widget carga la portada y adapta su color. El icono pequeño de las notificaciones es el gato monocromo.
+
+## Funciones anteriores
 
 - El gato claro es el ícono de Android. Al abrir la aplicación se dibuja el contorno durante la preparación de la vista. La animación funciona sin consultar el catálogo.
 - Toca un destino de la barra flotante o desliza el indicador entre las cuatro pestañas. Los botones reaccionan al toque con una deformación breve y un giro del símbolo.
@@ -30,10 +39,10 @@ Al añadir una pista a favoritos, el gato enamorado aparece unos instantes. El g
 
 - Inicio combina secciones públicas de YouTube Music y listas de éxitos del país. Los carruseles personales de escuchas y listas se muestran por separado. Al actualizar se conserva la última selección disponible. La primera carga necesita internet.
 - La búsqueda usa NewPipe Extractor. Puedes elegir YouTube Music, SoundCloud o Bandcamp en los filtros. Algunas búsquedas de canciones y colecciones prueban también la búsqueda general de YouTube. La radio de una canción de YouTube consulta la cola relacionada en YouTube Music.
-- Media3 reproduce archivos locales, audio HTTPS progresivo y vídeo compatible. Para el vídeo se intenta sincronizar dos pistas separadas, después una variante combinada y, cuando falla la imagen, volver al audio. El catálogo puede exigir una cuenta, cambiar su formato o carecer de transmisiones compatibles.
+- Media3 reproduce archivos locales, audio HTTPS progresivo y vídeo compatible. El segundo reproductor silenciado intenta cargar primero una pista de vídeo y después una combinada. Si ambas fallan, el principal sigue reproduciendo el audio. El catálogo puede exigir una cuenta, cambiar su formato o carecer de transmisiones compatibles.
 - Máxima disponible elige la mayor tasa de bits declarada de las variantes de audio compatibles. El ahorro de datos prefiere una tasa inferior y vídeo de 360p. Las resoluciones 360p, 720p y 1080p son preferencias. La fuente y los códecs del teléfono determinan la calidad efectiva.
 - La sesión del sistema y el widget ofrecen controles de reproducción. Los límites de batería de Android pueden afectar al servicio en segundo plano.
-- Guarda únicamente música que tengas permiso de descargar. Las descargas privadas se procesan una por vez, hasta 350 MB por archivo. Mantén abierta la app hasta que terminen. Las copias JSON incluyen metadatos, preferencias y listas. Guarda aparte los archivos de audio.
+- Guarda únicamente música que tengas permiso de descargar. Las descargas privadas se procesan una por vez, hasta 350 MB por archivo. Mantén abierta la app hasta que terminen. Si falta la letra de un tema compatible, se solicita a YouTube Music por identificador. La traducción opcional entrega el texto al servicio de Android o a la aplicación elegida. Las copias JSON incluyen metadatos, preferencias y listas. Guarda aparte los archivos de audio.
 
 ## Importar listas
 

@@ -69,6 +69,13 @@ Una respuesta parcial de audio puede incluir un tamaño que corresponde solo al 
 
 La interfaz reutiliza imágenes decodificadas cuando llegan secciones adicionales. Pide la imagen de mayor tamaño para la portada visible y conserva la anterior al cambiar de pista hasta que se cargue la siguiente. Al importar audio local se conserva más detalle de la imagen incrustada que en la versión anterior.
 
+## Interacción en la versión 1.4
+
+- El carrusel hace una pausa al tocarlo, abrir el reproductor o entrar en un panel. Las preferencias de movimiento reducido detienen su avance automático.
+- El reproductor principal marca el tiempo. El de imagen corrige desviaciones superiores a 320 ms y permite ajustar un desfase manual para intros. El cambio de pista cierra el clip. Si las versiones contienen cortes diferentes, un único desfase puede resultar insuficiente.
+- La vista de sonido lee 32 bandas del audio PCM de 16 bits mientras está visible. La curva de cinco puntos representa los ajustes del usuario y las barras muestran energía relativa por frecuencia. Al pausar se conserva la última lectura. La onda es una animación visual.
+- Al tocar el texto con los controles ocultos se muestran de nuevo. Con los controles visibles, tocar una línea sincronizada mueve la reproducción. Traducir usa el servicio de Android 12 o posterior cuando está disponible. Si falla, el usuario puede abrir una aplicación externa.
+
 ## Diferencias de alcance
 
 Esta versión no cubre todas las funciones de Mochy. No incorpora inicio de sesión ni sincronización de cuentas de plataformas, Discord, scrobbling, salas sociales, tienda de módulos, audio por buses, fundido cruzado, simulación 3D de sala, traducción o letras flotantes, Chromecast, interfaces específicas de Android Auto o TV, actualizador integrado ni copia automática en la nube. Tampoco garantiza reproducción, descarga o vídeo para cada resultado de un catálogo externo. Las listas externas se importan mediante enlaces públicos compatibles o CSV.

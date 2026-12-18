@@ -101,6 +101,26 @@ final class MusicFeed {
         if(songs.length()==0)throw new IOException("Lista sin canciones");
         return songs;
     }
+    static String words(JSONObject t)throws Exception{
+        String id=t.optString("id"),title=t.optString("title"),artist=t.optString("artist");
+        String found="";
+        try{found=Catalog.lyrics(title,artist,t.optLong("duration"));}catch(Exception ignored){}
+        if(!found.isEmpty())return found;
+        if(!Catalog.supported(id))return "";
+        String video=android.net.Uri.parse(id).getQueryParameter("v");
+        if(video==null||!video.matches("[a-zA-Z0-9_-]{11}"))return "";
+        JSONObject page=request("next",new JSONObject().put("videoId",video).put("isAudioOnly",true));
+        for(JSONObject b:find(page,"browseEndpoint")){
+            String key=str(b,"browseId");
+            if(!key.startsWith("MPLY"))continue;
+            JSONObject lyrics=request("browse",new JSONObject().put("browseId",key));
+            for(JSONObject block:find(lyrics,"musicDescriptionShelfRenderer")){
+                String s=label(obj(block,"description"));
+                if(!s.isEmpty())return s;
+            }
+        }
+        return "";
+    }
     static JSONArray radio(String video) throws Exception {
         if(!video.matches("[A-Za-z0-9_-]{11}"))throw new IOException("Pista no válida");
         JSONObject root=request("next",new JSONObject().put("videoId",video).put("playlistId","RDAMVM"+video)

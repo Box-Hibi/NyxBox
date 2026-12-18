@@ -160,21 +160,35 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 };
                 try{
                     ui(()->{
-                        deck.low=false;deck.videoHeight=720;
+                        deck.low=false;deck.videoHeight=720;deck.meter.listening=true;
+                        if(!"Todo fue".equals(Titles.compact("Lenín Ramírez - Todo fue (Letra Oficial) 🔥 #Lenin","Lenín Ramírez")))
+                            throw new AssertionError("Título");
+                        var picture=android.graphics.Bitmap.createBitmap(32,32,android.graphics.Bitmap.Config.ARGB_8888);
+                        picture.eraseColor(0xff22aacc);
+                        var file=deck.vault.art(ID);file.getParentFile().mkdirs();
+                        try(var output=new java.io.FileOutputStream(file)){picture.compress(android.graphics.Bitmap.CompressFormat.JPEG,90,output);}
                         Catalog.streams.put(key,new Catalog.Options(Arrays.asList(wav)));
                         Catalog.streams.put(Catalog.key(ID,false,true)+"|split720",new Catalog.Options(Arrays.asList(mp4)));
-                        deck.player.setVideoSurface(surface);
-                        deck.player.addListener(listener);
+                        deck.screen.setVideoSurface(surface);
+                        deck.screen.addListener(listener);
                         deck.set(tracks,0,0,true,true);return null;
                     });
-                    until(()->frame.get() && deck.player.getAudioFormat()!=null && deck.player.getVideoFormat()!=null &&
+                    until(()->frame.get() && deck.meter.captured>0 && NowWidget.art!=null && deck.player.getAudioFormat()!=null && deck.screen.getVideoFormat()!=null &&
                         deck.player.isPlaying(),"Sin fotograma de vídeo y sonido simultáneos");
-                    ui(()->{deck.toggleVideo(false);return null;});
-                    until(()->deck.player.isPlaying() && deck.player.getVideoFormat()==null && deck.current().equals(ID),
+                    ui(()->{
+                        if(deck.meter.captured==0)throw new AssertionError("Faltan muestras PCM");
+                        if(NowWidget.art==null||deck.art.tint.isEmpty())throw new AssertionError("Falta portada local");
+                        var before=deck.player.getCurrentMediaItem();long pos=deck.player.getCurrentPosition();
+                        deck.toggleVideo(false);
+                        if(deck.player.getCurrentMediaItem()!=before||deck.player.getCurrentPosition()<pos||!deck.player.isPlaying())
+                            throw new AssertionError("El vídeo interrumpió el audio");
+                        return null;
+                    });
+                    until(()->deck.player.isPlaying() && deck.screen.getVideoFormat()==null && deck.current().equals(ID),
                         "No volvió a la pista de audio");
-                    report.putString("video","OK");
+                    report.putString("video","OK");deck.vault.art(ID).delete();
                 }finally{
-                    ui(()->{deck.player.pause();deck.player.removeListener(listener);deck.player.clearVideoSurface(surface);return null;});
+                    ui(()->{deck.player.pause();deck.screen.removeListener(listener);deck.screen.clearVideoSurface(surface);return null;});
                     surface.release();surfaceTexture.release();
                 }
             }
@@ -212,7 +226,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             if(!app.getSharedPreferences("session",0).edit().putString("queue","[]").commit())
                 throw new AssertionError("Fallo al limpiar la cola de prueba");
             report.putString("stream","OK: feed, offline download, truncation, migration, reorder, recovery, position, pause and skip"+
-                (report.containsKey("chart")?", chart":"")+(report.containsKey("video")?", video + audio":""));result=Activity.RESULT_OK;
+                (report.containsKey("chart")?", chart":"")+(report.containsKey("video")?", video + audio, PCM, cover + tint, title":""));result=Activity.RESULT_OK;
         }catch(Throwable failure){report.putString("stream",android.util.Log.getStackTraceString(failure));}
         finally{if(attached)app.unbindService(this);finish(result,report);}
     }
