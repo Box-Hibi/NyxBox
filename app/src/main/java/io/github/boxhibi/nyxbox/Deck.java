@@ -1,0 +1,282 @@
+package io.github.boxhibi.nyxbox;
+
+import android.app.PendingIntent;
+import android.content.*;
+import android.media.audiofx.*;
+import android.net.Uri;
+import android.os.*;
+import android.view.TextureView;
+import androidx.media3.common.*;
+import androidx.media3.datasource.*;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.session.*;
+import java.io.IOException;
+import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
+
+/** MediaSession owns playback. Leaving the Activity never destroys the queue. */
+public final class Deck extends MediaSessionService implements Player.Listener {
+    final Handler main=new Handler(Looper.getMainLooper());
+    final ExecutorService downloads=Executors.newSingleThreadExecutor();
+    final Set<String> pending=ConcurrentHashMap.newKeySet();
+    final class Link extends Binder { Deck get(){return Deck.this;} }
+    final Link link=new Link();
+    interface Listener { void event(String event,Object data); }
+    Listener ui;
+    ExoPlayer player;
+    MediaSession session;
+    Vault vault;
+    SharedPreferences prefs;
+    Equalizer eq;
+    BassBoost bass;
+    Virtualizer surround;
+    int effectSession=-1;
+    long sleepAt;
+    boolean endTrack;
+    volatile boolean low;
+    String video="",error="";
+    int rev=1;
+    final Runnable sleep=()->{player.pause(); sleepAt=0; changed();};
+    final Runnable savePoint=new Runnable(){
+        public void run(){
+            if(player.isPlaying()){
+                save(false);
+                count();
+            }
+            main.postDelayed(this,5000);
+        }
+    };
+    @Override public void onCreate(){
+        super.onCreate();
+        vault=new Vault(this); prefs=getSharedPreferences("session",0);
+        low=prefs.getBoolean("low",false);
+        DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory().setUserAgent(Catalog.UA)
+            .setConnectTimeoutMs(12000).setReadTimeoutMs(20000);
+        ResolvingDataSource.Factory sources=new ResolvingDataSource.Factory(new DefaultDataSource.Factory(this,http),spec->{
+            if(!"nyx".equals(spec.uri.getScheme())) return spec;
+            String id=spec.uri.getQueryParameter("id");
+            boolean visual="video".equals(spec.uri.getHost());
+            try {
+                Uri local=visual?null:vault.local(id);
+                if(local!=null) return spec.withUri(local);
+                Catalog.Source s=Catalog.resolve(id,low,visual);
+                return spec.withUri(Uri.parse(s.url));
+            } catch(Exception ex){throw new IOException("No se pudo abrir el audio",ex);}
+        });
+        player=new ExoPlayer.Builder(this).setMediaSourceFactory(new DefaultMediaSourceFactory(sources))
+            .setAudioAttributes(AudioAttributes.DEFAULT,true).setHandleAudioBecomingNoisy(true)
+            .setWakeMode(C.WAKE_MODE_LOCAL).build();
+        PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
+        session=new MediaSession.Builder(this,player).setSessionActivity(open).build();
+        addSession(session);
+        try{
+            JSONArray list=new JSONArray(prefs.getString("queue","[]"));
+            if(list.length()>0) set(list,prefs.getInt("idx",0),prefs.getLong("ms",0),false);
+            player.setRepeatMode(prefs.getInt("repeat",0));
+            player.setShuffleModeEnabled(prefs.getBoolean("shuffle",false));
+            player.setPlaybackSpeed(prefs.getFloat("speed",1));
+        }catch(Exception ignored){}
+        player.addListener(this);
+        main.postDelayed(savePoint,5000);
+    }
+    @Override public IBinder onBind(Intent intent) {
+        return "nyx.local".equals(intent.getAction())?link:super.onBind(intent);
+    }
+    @Override public MediaSession onGetSession(MediaSession.ControllerInfo controller){return session;}
+    @Override public int onStartCommand(Intent i,int flags,int startId){
+        if(i!=null && "nyx.control".equals(i.getAction())){
+            try{command(i.getStringExtra("cmd"),new JSONObject());}catch(Exception ignored){}
+            if(!player.getPlayWhenReady()) stopSelf(startId);
+            return START_NOT_STICKY;
+        }
+        return super.onStartCommand(i,flags,startId);
+    }
+    MediaItem item(JSONObject song, boolean asVideo) throws Exception {
+        String id=song.getString("id");
+        Uri address=new Uri.Builder().scheme("nyx").authority(asVideo?"video":"audio").appendQueryParameter("id",id).build();
+        MediaMetadata.Builder meta=new MediaMetadata.Builder().setTitle(song.getString("title")).setArtist(song.optString("artist"))
+            .setAlbumTitle(song.optString("album","NyxBox")).setIsPlayable(true);
+        String art=song.optString("cover");
+        if(art.startsWith("https://")) meta.setArtworkUri(Uri.parse(art));
+        if(vault.art(id).isFile()) meta.setArtworkUri(Uri.fromFile(vault.art(id)));
+        return new MediaItem.Builder().setUri(address).setMediaId(id).setTag(song.toString()).setMediaMetadata(meta.build()).build();
+    }
+    void set(JSONArray list,int idx,long pos,boolean play) throws Exception {
+        List<MediaItem> tracks=new ArrayList<>();
+        for(int i=0;i<list.length();i++) tracks.add(item(list.getJSONObject(i),false));
+        if(tracks.isEmpty()) return;
+        video=""; error="";
+        player.setMediaItems(tracks,Math.max(0,Math.min(idx,tracks.size()-1)),pos);
+        if(play){player.prepare(); player.play();}
+    }
+    JSONObject at(int i) throws Exception {
+        return new JSONObject((String)player.getMediaItemAt(i).localConfiguration.tag);
+    }
+    JSONArray queue(){
+        JSONArray a=new JSONArray();
+        try{for(int i=0;i<player.getMediaItemCount();i++)a.put(at(i));}catch(Exception ignored){}
+        return a;
+    }
+    String current(){return player.getCurrentMediaItem()==null?"":player.getCurrentMediaItem().mediaId;}
+    void save(boolean list){
+        var edit=prefs.edit().putInt("idx",player.getCurrentMediaItemIndex()).putLong("ms",player.getCurrentPosition())
+            .putBoolean("shuffle",player.getShuffleModeEnabled()).putInt("repeat",player.getRepeatMode())
+            .putFloat("speed",player.getPlaybackParameters().speed).putBoolean("low",low);
+        if(list)edit.putString("queue",queue().toString());
+        edit.apply();
+    }
+    void count(){
+        try{
+            String month=new java.text.SimpleDateFormat("yyyy-MM",Locale.ROOT).format(new Date());
+            String key="stats-"+month;
+            JSONObject stats=new JSONObject(prefs.getString(key,"{}"));
+            String id=current();
+            JSONObject song=stats.optJSONObject(id);
+            if(song==null) song=at(player.getCurrentMediaItemIndex());
+            song.put("seconds",song.optInt("seconds")+5).put("last",System.currentTimeMillis());
+            stats.put(id,song);
+            prefs.edit().putString(key,stats.toString()).apply();
+        }catch(Exception ignored){}
+    }
+    JSONObject stats() throws Exception {
+        JSONObject o=new JSONObject();
+        for(var e:prefs.getAll().entrySet()) if(e.getKey().startsWith("stats-"))
+            o.put(e.getKey().substring(6),new JSONObject((String)e.getValue()));
+        return o;
+    }
+    JSONObject state(int seen) throws Exception {
+        JSONObject o=new JSONObject().put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
+            .put("ms",player.getCurrentPosition()).put("dur",Math.max(0,player.getDuration()))
+            .put("playing",player.isPlaying()).put("waiting",player.getPlaybackState()==Player.STATE_BUFFERING)
+            .put("play",player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)
+            .put("shuffle",player.getShuffleModeEnabled()).put("repeat",player.getRepeatMode())
+            .put("speed",player.getPlaybackParameters().speed).put("low",low).put("sleep",endTrack?-1:sleepAt)
+            .put("error",error).put("video",!video.isEmpty() && video.equals(current()));
+        var f=player.getAudioFormat();
+        if(f!=null) o.put("format",String.valueOf(f.sampleMimeType).replace("audio/","").toUpperCase(Locale.ROOT))
+            .put("rate",f.bitrate).put("hz",f.sampleRate);
+        if(seen!=rev)o.put("queue",queue());
+        return o;
+    }
+    void changed(){
+        if(ui!=null) try{ui.event("state",state(rev));}catch(Exception ignored){}
+        NowWidget.refresh(this,player);
+    }
+    @Override public void onEvents(Player p,Player.Events events){
+        if(events.contains(Player.EVENT_TIMELINE_CHANGED)){
+            rev++;
+            if(ui!=null)try{ui.event("state",state(-1));}catch(Exception ignored){}
+        }
+        if(events.containsAny(Player.EVENT_MEDIA_ITEM_TRANSITION,Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_TIMELINE_CHANGED,
+                Player.EVENT_PLAYBACK_STATE_CHANGED,Player.EVENT_PLAY_WHEN_READY_CHANGED,Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED,
+                Player.EVENT_REPEAT_MODE_CHANGED,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED)){
+            save(events.contains(Player.EVENT_TIMELINE_CHANGED));changed();
+        }
+    }
+    @Override public void onMediaItemTransition(MediaItem i,int reason){
+        error="";
+        if(endTrack && (reason==Player.MEDIA_ITEM_TRANSITION_REASON_AUTO || reason==Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT)){
+            endTrack=false;player.pause();
+        }
+    }
+    @Override public void onPlaybackStateChanged(int state){
+        if(state==Player.STATE_ENDED)endTrack=false;
+        if(state==Player.STATE_READY)error="";
+    }
+    @Override public void onPlayerError(PlaybackException e){
+        Catalog.invalidate(current());
+        if(!video.isEmpty() && video.equals(current())){
+            try{toggleVideo(false);notifyUi("El vídeo no está disponible. Vuelvo al audio.");return;}catch(Exception ignored){}
+        }
+        error="No se pudo reproducir. Reintenta o elige otra fuente.";
+        player.pause();notifyUi(error);changed();
+    }
+    void notifyUi(String msg){if(ui!=null)ui.event("toast",msg);}
+    void toggleVideo(boolean yes) throws Exception {
+        int i=player.getCurrentMediaItemIndex();
+        if(i<0 || i>=player.getMediaItemCount()) return;
+        long pos=player.getCurrentPosition();
+        video=yes?current():"";
+        player.replaceMediaItem(i,item(at(i),yes));
+        player.seekTo(i,pos);player.prepare();player.play();
+    }
+    void play(){
+        error="";
+        if(player.getPlaybackState()==Player.STATE_ENDED)player.seekToDefaultPosition(0);
+        if(player.getPlaybackState()==Player.STATE_IDLE)player.prepare();
+        player.play();
+    }
+    void command(String cmd,JSONObject arg) throws Exception {
+        int i=player.getCurrentMediaItemIndex(),n=player.getMediaItemCount(),j=arg.optInt("i");
+        switch(cmd){
+            case "start" -> set(arg.getJSONArray("queue"),j,0,true);
+            case "toggle" -> {if(player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)player.pause();else play();}
+            case "next" -> {if(player.hasNextMediaItem())player.seekToNextMediaItem();else if(n>0)player.seekToDefaultPosition(0);play();}
+            case "prev" -> {if(player.getCurrentPosition()>3500 || !player.hasPreviousMediaItem())player.seekTo(0);else player.seekToPreviousMediaItem();play();}
+            case "seek" -> player.seekTo(Math.max(0,arg.getLong("ms")));
+            case "skip" -> {if(j>=0 && j<n){player.seekToDefaultPosition(j);play();}}
+            case "enqueue" -> player.addMediaItem(arg.optBoolean("next") && n>0?i+1:n,item(arg.getJSONObject("song"),false));
+            case "remove" -> {if(j>=0 && j<n)player.removeMediaItem(j);}
+            case "move" -> {int k=arg.getInt("to");if(j>=0 && j<n && k>=0 && k<n)player.moveMediaItem(j,k);}
+            case "clear" -> {if(n>0){player.removeMediaItems(i+1,n);player.removeMediaItems(0,i);}}
+            case "shuffle" -> player.setShuffleModeEnabled(!player.getShuffleModeEnabled());
+            case "repeat" -> player.setRepeatMode((player.getRepeatMode()+1)%3);
+            case "video" -> toggleVideo(!current().equals(video));
+            case "speed" -> player.setPlaybackSpeed((float)Math.min(2,Math.max(.5,arg.getDouble("value"))));
+            case "low" -> low=!low;
+            case "sleep" -> {
+                main.removeCallbacks(sleep); endTrack=j<0; sleepAt=j>0?System.currentTimeMillis()+j*60000L:0;
+                if(j>0) main.postDelayed(sleep,j*60000L);
+            }
+            case "eq" -> {prefs.edit().putString("fx",arg.toString()).apply();applyEffects();}
+            case "download" -> download(arg.getJSONObject("song"));
+        }
+        save(false);changed();
+    }
+    void download(JSONObject song) throws Exception {
+        String id=song.getString("id");
+        if(!pending.add(id))return;
+        downloads.execute(()->{
+            boolean ok;
+            try{vault.download(song,low);ok=true;}catch(Exception e){ok=false;}
+            pending.remove(id);
+            String msg=(ok?"Descarga lista · ":"No se pudo descargar · ")+song.optString("title");
+            main.post(()->{notifyUi(msg);if(ui!=null)ui.event("library",vault.library());});
+        });
+    }
+    @Override public void onAudioSessionIdChanged(int id){
+        if(id==effectSession)return;
+        releaseFx();effectSession=id;
+        if(id<=0)return;
+        try{eq=new Equalizer(0,id);}catch(Exception ignored){}
+        try{bass=new BassBoost(0,id);}catch(Exception ignored){}
+        try{surround=new Virtualizer(0,id);}catch(Exception ignored){}
+        applyEffects();
+    }
+    void applyEffects(){
+        try{
+            JSONObject fx=new JSONObject(prefs.getString("fx","{}"));
+            JSONArray bands=fx.optJSONArray("bands");
+            if(eq!=null && bands!=null){
+                short[] limit=eq.getBandLevelRange();
+                for(short i=0;i<eq.getNumberOfBands();i++){
+                    int level=bands.optInt(Math.round(4f*i/Math.max(1,eq.getNumberOfBands()-1)))*100;
+                    eq.setBandLevel(i,(short)Math.max(limit[0],Math.min(level,limit[1])));
+                }
+                eq.setEnabled(fx.optBoolean("on"));
+            }
+            if(bass!=null){bass.setStrength((short)fx.optInt("bass"));bass.setEnabled(fx.optBoolean("on") && fx.optInt("bass")>0);}
+            if(surround!=null){surround.setStrength((short)fx.optInt("space"));surround.setEnabled(fx.optBoolean("on") && fx.optInt("space")>0);}
+        }catch(Exception ignored){}
+    }
+    void releaseFx(){
+        for(AudioEffect effect:new AudioEffect[]{eq,bass,surround})if(effect!=null)effect.release();
+        eq=null;bass=null;surround=null;
+    }
+    @Override public void onDestroy(){
+        main.removeCallbacksAndMessages(null);downloads.shutdownNow();save(true);
+        releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();
+    }
+}
