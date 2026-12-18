@@ -42,13 +42,6 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         super.onCreate(saved);
         frame=new FrameLayout(this);
         frame.setBackgroundColor(Color.BLACK);
-        web=new WebView(this);
-        web.setBackgroundColor(Color.BLACK);
-        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
-        frame.addView(web);
-        texture=new TextureView(this);
-        texture.setVisibility(View.GONE);
-        frame.addView(texture,new FrameLayout.LayoutParams(1,1));
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
             getWindow().setStatusBarColor(Color.TRANSPARENT);
@@ -68,6 +61,23 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         });
         if(Build.VERSION.SDK_INT>=33)getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
             android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT,this::goBack);
+        frame.getViewTreeObserver().addOnPreDrawListener(new ViewTreeObserver.OnPreDrawListener(){
+            @Override public boolean onPreDraw(){
+                frame.getViewTreeObserver().removeOnPreDrawListener(this);
+                frame.post(MainActivity.this::openLibrary);
+                return true;
+            }
+        });
+    }
+    private void openLibrary(){
+        if(isFinishing()||isDestroyed())return;
+        web=new WebView(this);
+        web.setBackgroundColor(0xff100f19);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        frame.addView(web,0);
+        texture=new TextureView(this);
+        texture.setVisibility(View.GONE);
+        frame.addView(texture,1,new FrameLayout.LayoutParams(1,1));
         WebSettings s=web.getSettings();
         s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);s.setAllowContentAccess(false);
@@ -110,10 +120,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         ready=false;main.removeCallbacksAndMessages(null);
         if(deck!=null){deck.ui=null;deck.player.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
-        io.shutdownNow();frame.removeAllViews();web.destroy();super.onDestroy();
+        io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
     }
     @Override public void onBackPressed(){goBack();}
-    void goBack(){web.evaluateJavascript("window.backNyx && window.backNyx()",val->{if(!"true".equals(val))moveTaskToBack(true);});}
+    void goBack(){if(!ready){moveTaskToBack(true);return;}web.evaluateJavascript("window.backNyx && window.backNyx()",val->{if(!"true".equals(val))moveTaskToBack(true);});}
     @Override public void event(String name,Object value){
         if(!ready || isDestroyed())return;
         String json=JSONObject.wrap(value) instanceof String?JSONObject.quote(value.toString()):String.valueOf(value);

@@ -6,7 +6,7 @@ El APK de prueba corresponde a `io.github.boxhibi.nyxbox`, código 4, mínimo AP
 
 | Comprobación | Resultado |
 | --- | --- |
-| Paquete | Gradle compiló el APK y la instrumentación por separado. apksigner verificó la firma v2 y el certificado coincide con 1.2.0. El APK mide 6 661 830 bytes. Los recursos de la interfaz son HTML, CSS y dos archivos JavaScript. |
+| Paquete | Gradle compiló el APK y la instrumentación por separado. apksigner verificó la firma v2 y el certificado coincide con 1.2.0. El APK mide 6 869 285 bytes. Los recursos de la interfaz son HTML, CSS y dos archivos JavaScript. |
 | Android | Se instaló la 1.3.0 sobre la 1.2.0 en un emulador Android API 37 x86_64. Se abrió la bienvenida con el gato, se entró en Inicio y se comprobó la opción de reintentar sin conexión. |
 | Portadas | En Chromium, una respuesta de imagen de 96 px se sustituyó por la de 1200 px después de decodificarla y se reutilizó al mostrar el reproductor. Una segunda petición falló de forma intencionada y se conservó su miniatura. Se verificó que se conserva el elemento de imagen al actualizar las secciones. |
 | Descargas | PlaybackCheck rechazó una respuesta 206 truncada, unió dos fragmentos de un WAV mediante un transporte simulado, comparó el contenido byte a byte y verificó el registro en la biblioteca y la reproducción local. La interfaz mostró avance y permitió reintentar un error simulado. |
@@ -20,7 +20,7 @@ El APK de prueba corresponde a `io.github.boxhibi.nyxbox`, código 4, mínimo AP
 
 El emulador devolvió `UnknownHostException` al consultar Inicio y las listas de éxitos. No se pudo resolver la dirección del servicio. Las comprobaciones con datos de prueba y archivos locales dejan pendientes las recomendaciones en vivo, la búsqueda remota, el tiempo hasta escuchar la primera nota, los videoclips por internet, la precarga, las descargas reales por internet y las letras en línea. La prueba de vídeo utiliza una superficie de Android y verifica los formatos activos. No evalúa la sincronización perceptible de un videoclip real.
 
-El emulador sin salida de sonido llegó a mostrar un aviso de que la interfaz del sistema no respondía durante la primera apertura. Tras esperar, se pudo entrar en NyxBox. La carga del equipo impide usar este ensayo para estimar la fluidez o el tiempo de arranque en un teléfono. Quedan por comprobar la calidad audible, los efectos, las rutas Bluetooth, el widget en un lanzador real, las versiones antiguas de Android y el rendimiento en un teléfono físico.
+El emulador sin salida de sonido llegó a mostrar un aviso de que la interfaz del sistema no respondía durante la primera apertura. Tras esperar, se pudo entrar en NyxBox. La revisión final coloca el vector animado antes de crear la WebView. En una apertura en frío se observó el gato en el primer fotograma capturado. La carga del equipo impide usar este ensayo para estimar la fluidez o el tiempo de arranque en un teléfono. Quedan por comprobar la calidad audible, los efectos, las rutas Bluetooth, el widget en un lanzador real, las versiones antiguas de Android y el rendimiento en un teléfono físico.
 
 ## Repetir las pruebas
 
@@ -76,5 +76,5 @@ En el entorno de desarrollo original se usó la caché local de dependencias por
 SHA-256 del APK probado
 
 ```text
-865d75e79621c27b2ec320c4013b999b795120a6ca995982ecc842e1990a1e6b
+4657e4fc7cd9194e7808a129e7e15eb300a682b272ddc0955715cfd0e1e48f42
 ```
