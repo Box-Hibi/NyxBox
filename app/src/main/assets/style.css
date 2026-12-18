@@ -137,3 +137,29 @@ input::-webkit-slider-thumb{appearance:none;width:14px;height:14px;border-radius
 @media(max-height:700px){.playerBody{gap:8px}.playerInfo{gap:10px}.splash{gap:12px;justify-content:safe center}.splash .artwork{max-height:26vh}.transport .playBtn{height:60px;width:60px}.dock button{font-size:11px}#cover{max-width:38vh}}
 @media(max-width:360px){:root{--gap:15px}.playerBody{padding-inline:18px}.row{gap:7px}.quick{padding:10px;font-size:13px}.hero{padding:16px}.hero h1{font-size:24px}.miniContent .icon{width:31px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+@media(orientation:landscape) and (min-width:560px){
+ #cover{max-width:70vh}#cover.video{max-width:100%}
+ .playerBody{grid-template-columns:41% minmax(0,1fr)}
+}
+@media(max-width:560px) and (max-height:520px){
+ .splash .artwork{display:none}.splash{gap:12px;padding:16px 24px}
+}
+main{scroll-padding-bottom:160px}
+nav{background:#0f0e16}
+.row .icon{min-height:44px}
+.lyric{overflow-wrap:anywhere}
+#sheet header h2{white-space:normal}
+.hero p.cut{white-space:nowrap}
+@media (max-width:360px){.transport .playBtn{width:59px;height:59px}.transport{gap:1px}}
+
+#player{overflow-x:hidden}
+#player .playerBody{min-width:0}
+#player .playerInfo{min-width:0}
+#player .ambient{inset:0;width:100%;height:100%}
+#player .playerBody>*{min-width:0}
+#player .playerBody .dock{flex-shrink:0}
+@media(max-height:775px) and (orientation:portrait){
+ .playerBody{padding:9px 22px 12px;gap:8px}
+ #cover{max-width:39vh}.playerInfo{gap:10px}.dock button{padding:4px}
+ .transport .playBtn{width:62px;height:62px}
+}

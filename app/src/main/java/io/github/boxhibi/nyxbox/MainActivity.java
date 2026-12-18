@@ -154,7 +154,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         }
     }
     void network(String cmd,JSONObject a){
-        io.execute(()->{
+        var sent=new java.util.concurrent.atomic.AtomicBoolean(false);
+        var work=io.submit(()->{
             JSONObject res=new JSONObject();
             try{
                 res.put("token",a.optInt("token")).put("id",a.optString("id"));
@@ -165,8 +166,13 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 };
                 res.put("data",data);
             }catch(Exception | LinkageError e){try{res.put("error",true);}catch(Exception ignored){}}
-            main.post(()->event(cmd,res));
+            main.post(()->{if(sent.compareAndSet(false,true))event(cmd,res);});
         });
+        main.postDelayed(()->{
+            if(!sent.compareAndSet(false,true))return;
+            work.cancel(true);
+            try{event(cmd,new JSONObject().put("token",a.optInt("token")).put("id",a.optString("id")).put("error",true));}catch(Exception ignored){}
+        },cmd.equals("collection")?45000:18000);
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);
@@ -192,7 +198,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 }else{
                     String content=Catalog.text(getContentResolver().openInputStream(data.getData()),code==2?300000:6000000);
                     JSONObject doc=new JSONObject().put("text",content).put("id",lyricId);
-                    main.post(()->event(code==2?"lrc":"import",doc));
+                    main.post(()->event(code==2?"lrc":code==5?"csv":"import",doc));
                 }
             }catch(Exception e){main.post(()->event("toast","No se pudo leer o guardar el archivo"));}
         });

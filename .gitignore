@@ -13,3 +13,4 @@ keystore.properties
 .env
 captures/
 .DS_Store
+node_modules/

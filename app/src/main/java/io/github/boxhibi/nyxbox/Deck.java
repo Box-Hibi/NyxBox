@@ -79,6 +79,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             player.setPlaybackSpeed(prefs.getFloat("speed",1));
         }catch(Exception ignored){}
         player.addListener(this);
+        onAudioSessionIdChanged(player.getAudioSessionId());
         main.postDelayed(savePoint,5000);
     }
     @Override public IBinder onBind(Intent intent) {
@@ -155,7 +156,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             .put("speed",player.getPlaybackParameters().speed).put("low",low).put("sleep",endTrack?-1:sleepAt)
             .put("error",error).put("video",!video.isEmpty() && video.equals(current()));
         var f=player.getAudioFormat();
-        if(f!=null) o.put("format",String.valueOf(f.sampleMimeType).replace("audio/","").toUpperCase(Locale.ROOT))
+        if(f!=null) o.put("format",current().startsWith("demo:")?"WAV":String.valueOf(f.sampleMimeType).replace("audio/","").toUpperCase(Locale.ROOT))
             .put("rate",f.bitrate).put("hz",f.sampleRate);
         if(seen!=rev)o.put("queue",queue());
         return o;

@@ -12,7 +12,7 @@ let q='',kind='song',filter='all',results=[],busy=false,failed=false,token=0,lyr
 const current=()=>queue[state.idx], songs=a=>a.filter(t=>t.kind==='song'), fav=t=>db.likes.some(s=>s.id===t?.id);
 const uniq=a=>[...new Map(a.map(t=>[t.id,t])).values()];
 const all=()=>uniq([...library,...db.likes,...db.lists.flatMap(p=>p.tracks),...demos]);
-const page=()=>stack.at(-1);
+const page=()=>stack[stack.length-1];
 function toast(s){const t=$('#toast');t.hidden=false;t.textContent=s;clearTimeout(toastTimer);toastTimer=setTimeout(()=>t.hidden=true,2700)}
 function time(sec){let n=Math.floor(Math.max(0,sec||0));return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')}
 function apply(){
@@ -50,7 +50,7 @@ const rail=(list,cmd)=>`<div class="rail">${list.slice(0,12).map((t,i)=>B(cmd,ar
 const trimmedName=()=>db.name.trim()||'Oyente';
 function home(){
  const featured=[...demos];if(db.history.length)featured.unshift(db.history[0]);
- const idx=featured.length;
+ 
  const heroes=featured.map((t,i)=>B('feature',artwork(t,true)+`<span class="badge eyebrow">${icon('star',true,15)}${i===0&&db.history.length?'Volver a escuchar':'Sesión Nyx · 0'+(t.art+1)}</span><h1>${esc(t.title)}</h1><p class="cut">${esc(t.artist)}</p><span class="icon">${icon('play',true,24)}</span>`,'hero',t.id)).join('');
  return `<header><div class="brand line">${logo}NyxBox</div><div class="line">${I('list','clock','Historial','history')+B('tab',esc(trimmedName()[0].toUpperCase()),'avatar','user','Perfil')}</div></header>
  <div class="heroes rail">${heroes}</div><div class="dots">${featured.map((_,i)=>`<span class="${i?'':'on'}"></span>`).join('')}</div>
@@ -154,7 +154,7 @@ function navigate(key){
  const again=tab===key;
  stack=[];tab=key;take=60;hidePlayer();close();draw(true);
  if(key==='user')send('stats');
- if(key==='search' && again)$('#query').focus();
+ if(key==='search' && again && !q)$('#query').focus();
 }
 function push(p){
  p.scroll=main.scrollTop;stack.push(p);take=60;hidePlayer();close();draw(true);
@@ -258,7 +258,7 @@ function show(key,name,html){
  sheet.innerHTML=`<header><h2 class="grow cut">${esc(name)}</h2>${I('close','close','Cerrar')}</header>`+html;
  sheet.scrollTop=y;videoBox();
 }
-function close(){dialog='';shade.hidden=true;sheet.innerHTML='';videoBox()}
+function close(){if(dialog==='matching')csvProgress--;dialog='';shade.hidden=true;sheet.innerHTML='';videoBox()}
 function menu(t){
  if(!t)return;modalSong=t;
  const online=t.id.startsWith('https://'),saved=library.some(s=>s.id===t.id);
@@ -342,12 +342,64 @@ function restore(doc){
   if(/^#[a-f0-9]{6}$/i.test(r.data.theme))db.theme=r.data.theme;
   if(['classic','vinyl','poster'].includes(r.data.style))db.style=r.data.style;
   for(let k of ['dynamic','motion','blur'])if(typeof r.data[k]==='boolean')db[k]=r.data[k];
-  if(Object.hasOwn(providers,r.data.src))db.src=r.data.src;
+  if(Object.prototype.hasOwnProperty.call(providers,r.data.src))db.src=r.data.src;
   save();close();navigate('library');toast('Copia combinada con tu biblioteca');
  }catch{toast('Selecciona una copia JSON de NyxBox')}
 }
 
+
+function parseTable(text){
+ const sep=(text.split(/\r?\n/,1)[0].match(/[;,\t]/)||[','])[0];
+ let out=[],row=[],s='',quote=false;
+ for(let i=0;i<=text.length;i++){
+  const c=text[i]??'\n';
+  if(c==='"'){
+   if(quote&&text[i+1]==='"'){s+='"';i++}else quote=!quote;
+  }else if(!quote&&(c===sep||c==='\n')){
+   row.push(s.trim());s='';
+   if(c==='\n'){if(row.some(Boolean))out.push(row);row=[]}
+  }else if(c!=='\r')s+=c;
+ }
+ return out;
+}
+const clean=s=>(s||'').toLowerCase().normalize('NFD').replace(/\p{M}/gu,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+let csvFound=[],csvMissing=[],csvName='';
+function readCsv(text){
+ const data=parseTable(text),headers=(data.shift()||[]).map(clean);
+ const column=names=>headers.findIndex(h=>names.includes(h));
+ let ti=column(['titulo','cancion','name','track name','track title','song name','title','track','nombre de la cancion']);
+ let ai=column(['artist','artista','artist name s','artist name','artist names','artists','artist s','nombre del artista']);
+ let pi=column(['playlist name','playlist','lista']);
+ if(ti<0||!data.length){toast('El archivo necesita una columna Title, Track Name o Título.');return}
+ csvName=data[0][pi]||'Mi importación';csvFound=[];csvMissing=[];
+ const items=all();
+ for(const r of data){
+  const song=r[ti],artist=r[ai]||'';if(!song)continue;
+  const match=items.find(t=>clean(t.title)===clean(song)&&(!clean(artist)||clean(artist).includes(clean(t.artist))||clean(t.artist).includes(clean(artist))));
+  if(match)csvFound.push(match);else csvMissing.push((song+' '+artist).trim());
+ }
+ csvReport();
+}
+function csvReport(){
+ show('csv','Importar CSV',`<p class="sub">${csvFound.length} canciones encontradas · ${csvMissing.length} por identificar. Revisa los títulos antes de guardar.</p><br>`+
+ (csvFound.length?primary('csvSave','check','Guardar coincidencias'):'')+
+ (csvMissing.length?action('csvMatch','search','Buscar coincidencias en línea','','Se enviarán los títulos y artistas a '+providers[db.src==='local'?'yt':db.src]):'')+
+ csvFound.slice(0,50).map((t,i)=>action('csvDrop','close',t.title,i,t.artist)).join('')+
+ (csvMissing.length?section('Sin coincidencia')+csvMissing.slice(0,30).map(s=>'<p class="sub">'+esc(s)+'</p>').join(''):''));
+}
+let csvProgress=0, csvTodo=[];
+function csvStep(){
+ if(dialog!=='matching')return;
+ if(!csvTodo.length)return csvReport();
+ show('matching','Identificando canciones',`<p class="sub">${esc(csvTodo[0])}</p><br><p>${csvTodo.length} por consultar en este lote</p><br>`+primary('cancelCsv','close','Detener y revisar'));
+ send('search',{src:db.src==='local'?'yt':db.src,q:csvTodo[0],kind:'song',token:--csvProgress});
+}
 const commands={
+ loadCsv(){send('pick',{type:5})},
+ csvSave(){batch=uniq(csvFound);askName('newList','Guardar lista',csvName)},
+ csvDrop(i){csvFound.splice(+i,1);csvReport()},
+ csvMatch(){csvTodo=csvMissing.slice(0,50);dialog='matching';csvStep()},
+ cancelCsv(){csvProgress--;csvReport()},
  begin(){db.name=$('#nick').value.trim();db.started=true;save();draw(true)},
  tab:navigate,back:goBack,close,player:full,minimize:hidePlayer,looks,eq:sound,playback,source,sleep:timer,lyrics,queue:queueView,data:dataView,
  feature(id){const a=uniq([...db.history,...demos]);start(a,a.findIndex(t=>t.id===id))},
@@ -358,7 +410,7 @@ const commands={
  more(){take+=80;draw()},filter(v){filter=v;take=60;draw()},
  group(name){const k=filter==='artists'?'artist':'album';push({name,tracks:all().filter(t=>t[k]===name)})},
  list:key=>push({key,name:names[key]}),playlist:i=>push({pl:+i}),
- genre(value){if(db.src==='local')db.src='yt';kind='song';q=value;navigate('search');searchNow(value)},
+ genre(value){if(db.src==='local')db.src='yt';kind='song';q=value;navigate('search');$('#query').blur();searchNow(value)},
  localSearch(){q='';db.src='local';navigate('search');$('#query').focus()},
  submit(){searchNow($('#query').value);$('#query').blur()},
  provider(v){db.src=v;kind='song';save();close();draw();if(q)searchNow()},
@@ -367,7 +419,7 @@ const commands={
  like(){close();toggleLike(modalSong)},likeNow(){toggleLike(current())},
  toList:()=>pickList([modalSong]),saveAll:()=>pickList(visibleTracks),saveQueue:()=>pickList(queue),
  add(){show('add','Añadir a Biblioteca',action('pickAudio','music','Archivos de audio del teléfono')+action('newList','plus','Crear lista')+action('importList','link','Importar lista')+action('restore','download','Recuperar copia de seguridad'))},
- importList(){show('importList','Importar lista',`<p class="sub">Pega el enlace público de una lista de YouTube, SoundCloud o Bandcamp. Al ver los resultados, toca Guardar lista.</p><br><label class="field"><input type="url" id="url" placeholder="https://…"></label>`+primary('openList','link','Buscar canciones')+action('restore','download','Importar JSON de NyxBox'))},
+ importList(){show('importList','Importar lista',`<p class="sub">Pega el enlace público de una lista de YouTube, SoundCloud o Bandcamp. Al ver los resultados, toca Guardar lista.</p><br><label class="field"><input type="url" id="url" placeholder="https://…"></label>`+primary('openList','link','Buscar canciones')+action('loadCsv','list','Importar archivo CSV','','Listas exportadas con título y artista')+action('restore','download','Importar JSON de NyxBox'))},
  openList(){const s=$('#url').value.trim();if(!/^https:\/\/([\w.-]+\.)?(youtube\.com|youtu\.be|soundcloud\.com|bandcamp\.com)\//.test(s))return toast('Usa un enlace público compatible');commands.genre(s)},
  pickAudio(){close();filter='local';navigate('library');send('pick',{type:1})},
  pickLrc(){send('pick',{type:2,id:current().id})},
@@ -493,6 +545,12 @@ function receive(name,v){
   }
   progress();return;
  }
+ if(name==='search' && v.token===csvProgress && dialog==='matching'){
+  const needle=csvTodo.shift(),candidate=songs(v.data||[]).find(t=>clean(needle).includes(clean(t.title)));
+  if(candidate){csvFound.push(candidate);csvMissing.splice(csvMissing.indexOf(needle),1)}
+  if(v.error){csvReport();toast('No se pudo consultar el catálogo. Conservé las coincidencias.');return}
+  setTimeout(csvStep,400);return;
+ }
  if(name==='search' && v.token===token){busy=false;failed=!!v.error;results=v.data||[];refreshResults()}
  if(name==='collection'){
   let p=stack.find(p=>p.token===v.token);if(!p)return;
@@ -505,6 +563,7 @@ function receive(name,v){
  }
  if(name==='lrc'){lyricBusy='';db.lyrics[v.id]=v.text;save();if(dialog==='lyrics')lyrics()}
  if(name==='import')restore(v);
+ if(name==='csv')readCsv(v.text);
 }
 window.receive=receive;
 draw();send('ready');

@@ -107,10 +107,13 @@ final class Vault {
     static void note(float[] mix,double start,double len,double freq,double amp,double decay,double timbre){
         int from=(int)(start*RATE),dur=(int)(len*RATE);
         double step=2*Math.PI*freq/RATE,env=amp,fall=Math.exp(-decay/RATE);
+        // Each partial is a two-sample oscillator. No trigonometry in the inner loop.
+        double sa=2*Math.cos(step),sb=2*Math.cos(step*2.003),sc=2*Math.cos(3*step);
+        double a=0,b=0,c=0,pa=-Math.sin(step),pb=-Math.sin(step*2.003),pc=-Math.sin(3*step);
         for(int i=0;i<dur && from+i<mix.length;i++){
-            double x=i*step;
-            mix[from+i]+=env*Math.min(1,i/130.0)*Math.min(1,(dur-i)/700.0)*
-                (Math.sin(x)+timbre*Math.sin(2.003*x)+0.13*Math.sin(3*x));
+            mix[from+i]+=env*Math.min(1,i/130.0)*Math.min(1,(dur-i)/700.0)*(a+timbre*b+.13*c);
+            double na=sa*a-pa,nb=sb*b-pb,nc=sc*c-pc;
+            pa=a;pb=b;pc=c;a=na;b=nb;c=nc;
             env*=fall;
         }
     }
