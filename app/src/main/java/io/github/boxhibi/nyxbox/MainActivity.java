@@ -83,7 +83,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     if(!path.matches("[a-z0-9.-]+\\.(js|html|css|svg|webp)")) throw new IOException();
                     String mime=path.endsWith(".html")?"text/html":path.endsWith(".js")?"application/javascript":
                         path.endsWith(".webp")?"image/webp":path.endsWith(".svg")?"image/svg+xml":"text/css";
-                    return new WebResourceResponse(mime,"UTF-8",getAssets().open(path));
+                    return new WebResourceResponse(mime,path.endsWith(".webp")?null:"UTF-8",getAssets().open(path));
                 }catch(Exception e){return new WebResourceResponse("text/plain","UTF-8",new ByteArrayInputStream(new byte[0]));}
             }
         });
@@ -163,7 +163,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             });
         }
     }
+    Future<?> searchTask;
     void network(String cmd,JSONObject a){
+        boolean interactive="search".equals(cmd) && a.optInt("token")>0;
+        if(interactive && searchTask!=null)searchTask.cancel(true);
         var sent=new java.util.concurrent.atomic.AtomicBoolean(false);
         var work=io.submit(()->{
             JSONObject res=new JSONObject();
@@ -178,11 +181,12 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             }catch(Exception | LinkageError e){try{res.put("error",true);}catch(Exception ignored){}}
             main.post(()->{if(sent.compareAndSet(false,true))event(cmd,res);});
         });
+        if(interactive)searchTask=work;
         main.postDelayed(()->{
-            if(!sent.compareAndSet(false,true))return;
+            if(work.isCancelled() || !sent.compareAndSet(false,true))return;
             work.cancel(true);
             try{event(cmd,new JSONObject().put("token",a.optInt("token")).put("id",a.optString("id")).put("error",true));}catch(Exception ignored){}
-        },cmd.equals("collection")?45000:18000);
+        },cmd.equals("collection")?45000:interactive?12500:18000);
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);

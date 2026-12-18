@@ -12,7 +12,7 @@ import org.schabi.newpipe.extractor.stream.*;
 import java.io.*;
 import java.net.*;
 import java.util.*;
-import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.*;
 import java.util.zip.GZIPInputStream;
 
 /** Extract public metadata and resolve ephemeral streams off the UI thread. */
@@ -22,7 +22,7 @@ final class Catalog extends Downloader {
     static HttpURLConnection open(String url) throws IOException {
         if(!url.startsWith("https://")) throw new IOException("Se requiere HTTPS");
         HttpURLConnection c=(HttpURLConnection)new URL(url).openConnection();
-        c.setConnectTimeout(11000); c.setReadTimeout(16000);
+        c.setConnectTimeout(6500); c.setReadTimeout(9500);
         c.setRequestProperty("User-Agent",UA);
         return c;
     }
@@ -135,36 +135,80 @@ final class Catalog extends Downloader {
         return items(all);
     }
     static final class Source {
-        final String url,format; final int kbps; final long created=System.currentTimeMillis();
-        Source(String u,String f,int rate){url=u;format=f;kbps=rate;}
-    }
-    static final Map<String,Source> streams=new ConcurrentHashMap<>();
-    static void invalidate(String id){streams.remove(id+"false");streams.remove(id+"true");streams.remove(id+"video");}
-    static Source resolve(String id,boolean low,boolean video) throws Exception {
-        if(!supported(id)) throw new IOException();
-        String key=id+(video?"video":String.valueOf(low));
-        Source cached=streams.get(key);
-        if(cached!=null && System.currentTimeMillis()-cached.created<900000) return cached;
-        StreamInfo info=StreamInfo.getInfo(id);
-        Source best=null;
-        if(video){
-            for(VideoStream v:info.getVideoStreams()){
-                if(v.isUrl() && v.getDeliveryMethod()==DeliveryMethod.PROGRESSIVE_HTTP && !v.isVideoOnly() && v.getContent().startsWith("https://")){
-                    best=new Source(v.getContent(),"Vídeo",0); break;
-                }
-            }
-        } else {
-            for(AudioStream a:info.getAudioStreams()){
-                if(!a.isUrl() || a.getDeliveryMethod()!=DeliveryMethod.PROGRESSIVE_HTTP || !a.getContent().startsWith("https://")) continue;
-                int rate=Math.max(a.getAverageBitrate(),a.getBitrate()/1000);
-                if(best==null || (low?rate>0 && rate<best.kbps:rate>best.kbps))
-                    best=new Source(a.getContent(),a.getFormat()==null?"Audio":a.getFormat().getName(),rate);
-            }
+        final String url,format,key;
+        final int kbps;
+        Source(String url,String format,int kbps,String key){
+            this.url=url;this.format=format;this.kbps=kbps;this.key=key;
         }
-        if(best==null) throw new IOException("Sin formato compatible");
-        if(streams.size()>64) streams.clear();
-        streams.put(key,best);
-        return best;
+    }
+    // Share extraction between playback, prefetch and downloads. Each rendition gets its own cache key.
+    static final class Options {
+        final long created=System.currentTimeMillis();
+        final List<Source> list;
+        int index;
+        Options(List<Source> list){this.list=list;}
+        synchronized Source current(){return list.get(index);}
+        synchronized boolean advance(){
+            if(index+1>=list.size())return false;
+            index++;return true;
+        }
+    }
+    static final Map<String,Options> streams=new ConcurrentHashMap<>();
+    static final Map<String,FutureTask<Options>> pending=new ConcurrentHashMap<>();
+    static String key(String id,boolean low,boolean video){return id+(video?"|video":low?"|eco":"|audio");}
+    static void invalidate(String id){
+        streams.remove(key(id,false,false));streams.remove(key(id,true,false));streams.remove(key(id,false,true));
+    }
+    static void recover(String id,boolean low,int attempt){
+        String k=key(id,low,false);
+        Options options=streams.get(k);
+        if(options!=null && (attempt>1 || !options.advance()))streams.remove(k,options);
+    }
+    static Source resolve(String id,boolean low,boolean video) throws Exception {
+        if(!supported(id))throw new IOException("Enlace no compatible");
+        String k=key(id,low,video);
+        Options cached=streams.get(k);
+        long now=System.currentTimeMillis();
+        if(cached!=null && now-cached.created<900000)return cached.current();
+        FutureTask<Options> fresh=new FutureTask<>(()->{
+            Options result=extract(id,low,video);
+            if(streams.size()>=64)streams.clear();
+            streams.put(k,result);
+            return result;
+        });
+        FutureTask<Options> existing=pending.putIfAbsent(k,fresh);
+        if(existing!=null)return existing.get(12,TimeUnit.SECONDS).current();
+        try{fresh.run();return fresh.get().current();}
+        finally{pending.remove(k,fresh);}
+    }
+    private static Options extract(String id,boolean low,boolean video) throws Exception {
+        var extractor=NewPipe.getServiceByUrl(id).getStreamExtractor(id);
+        extractor.fetchPage();
+        ArrayList<Source> choices=new ArrayList<>();
+        if(video){
+            for(VideoStream v:extractor.getVideoStreams()){
+                if(v.isUrl() && v.getDeliveryMethod()==DeliveryMethod.PROGRESSIVE_HTTP && !v.isVideoOnly() && v.getContent().startsWith("https://"))
+                    choices.add(new Source(v.getContent(),"Vídeo",0,v.getContent()));
+            }
+        }else{
+            Set<String> seen=new HashSet<>();
+            for(AudioStream a:extractor.getAudioStreams()){
+                if(!a.isUrl() || a.getDeliveryMethod()!=DeliveryMethod.PROGRESSIVE_HTTP || !a.getContent().startsWith("https://"))continue;
+                String url=a.getContent();
+                if(!seen.add(url))continue;
+                int rate=Math.max(a.getAverageBitrate(),a.getBitrate()/1000);
+                String format=a.getFormat()==null?"Audio":a.getFormat().getName();
+                Uri uri=Uri.parse(url);
+                String revision=uri.getQueryParameter("lmt"),length=uri.getQueryParameter("clen");
+                // Only reuse bytes across signed URLs when the media revision is unambiguous.
+                String cacheKey=revision!=null && length!=null && a.getItag()>0?
+                    id+"|"+a.getItag()+"|"+a.getAudioTrackId()+"|"+revision+"|"+length:url;
+                choices.add(new Source(url,format,rate,cacheKey));
+            }
+            choices.sort(Comparator.comparingInt(s->s.kbps<=0?Integer.MAX_VALUE:low?s.kbps:-s.kbps));
+        }
+        if(choices.isEmpty())throw new IOException("Sin formato compatible");
+        return new Options(choices);
     }
     static String lyrics(String title,String artist,long duration) throws Exception {
         String args="track_name="+Uri.encode(title)+"&artist_name="+Uri.encode(artist);

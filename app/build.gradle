@@ -5,6 +5,7 @@ android {
     compileSdk 37
     defaultConfig {
         applicationId "io.github.boxhibi.nyxbox"
+        testInstrumentationRunner "io.github.boxhibi.nyxbox.PlaybackCheck"
         minSdk 26
         targetSdk 36
         versionCode 2
@@ -23,6 +24,8 @@ dependencies {
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.10'
     implementation 'androidx.lifecycle:lifecycle-runtime:2.4.0'
     coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
+    implementation 'androidx.media3:media3-database:1.7.1'
+    implementation 'androidx.media3:media3-datasource:1.7.1'
     implementation 'androidx.media3:media3-exoplayer:1.7.1'
     implementation 'androidx.media3:media3-exoplayer-hls:1.7.1'
     implementation 'androidx.media3:media3-session:1.7.1'
