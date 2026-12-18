@@ -20,6 +20,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     WebView web;
     FrameLayout frame;
     TextureView texture;
+    CatIntro intro;
     Deck deck;
     boolean ready,visible,bound;
     int topInset;
@@ -52,6 +53,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             getWindow().setDecorFitsSystemWindows(false);
             getWindow().setStatusBarColor(Color.TRANSPARENT);
         }
+        intro=new CatIntro(this);
+        frame.addView(intro);
         setContentView(frame);
         frame.setOnApplyWindowInsetsListener((v,insets)->{
             if(Build.VERSION.SDK_INT>=30){
@@ -123,10 +126,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 if(isDestroyed())return;
                 try{
                     JSONObject a=new JSONObject(json);
-                    if(cmd.equals("ready")){ready=true;applyTopInset();initial();return;}
+                    if(cmd.equals("ready")){if(!ready)intro.reveal(web,a.optBoolean("motion",true));ready=true;applyTopInset();initial();return;}
                     if(deck==null){event("toast","El reproductor se está iniciando");return;}
                     switch(cmd){
-                        case "search","collection","lyrics","feed","station" -> network(cmd,a);
+                        case "search","collection","lyrics","feed","station","artistMeta" -> network(cmd,a);
                         case "stats" -> event("stats",deck.stats());
                         case "pick" -> {
                             int request=a.optInt("type");
@@ -176,7 +179,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     case "search" -> Catalog.search(a.getString("q").trim(),a.optString("src"),a.optString("kind"));
                     case "feed" -> MusicFeed.load(a.optString("area"));
                     case "station" -> MusicFeed.radio(a.getString("videoId"));
-                    case "collection" -> a.has("browse")?MusicFeed.collection(a.getString("browse")):
+                    case "artistMeta" -> Catalog.artistMeta(a.getString("id"));
+                    case "collection" -> a.optBoolean("artist")?MusicFeed.artistPage(a):a.has("browse")?MusicFeed.collection(a.getString("browse")):
                         Catalog.collection(a.getString("id"),a.optBoolean("artist"));
                     default -> Catalog.lyrics(a.getString("title"),a.optString("artist"),a.optLong("duration"));
                 };

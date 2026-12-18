@@ -384,15 +384,28 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         }
         save(false);changed();
     }
+    void transferEvent(JSONObject song,long bytes,long total,String status){
+        if(ui==null)return;
+        try{ui.event("transfer",new JSONObject().put("song",song).put("bytes",bytes).put("total",total)
+            .put("status",status).put("left",pending.size()));}catch(Exception ignored){}
+    }
     void download(JSONObject song) throws Exception {
         String id=song.getString("id");
-        if(!pending.add(id))return;
+        if(!pending.add(id)){notifyUi("Esta canción ya está en la cola");return;}
+        transferEvent(song,0,-1,"queued");
         downloads.execute(()->{
             boolean ok;
-            try{vault.download(song,low);ok=true;}catch(Exception e){ok=false;}
+            main.post(()->transferEvent(song,0,-1,"active"));
+            try{
+                vault.download(song,low,(bytes,total)->main.post(()->transferEvent(song,bytes,total,total==-2?"retry":"active")));
+                ok=true;
+            }catch(Exception|LinkageError e){ok=false;}
             pending.remove(id);
-            String msg=(ok?"Descarga lista · ":"No se pudo descargar · ")+song.optString("title");
-            main.post(()->{notifyUi(msg);if(ui!=null)ui.event("library",vault.library());});
+            final boolean saved=ok;
+            main.post(()->{
+                transferEvent(song,song.optLong("bytes"),-1,saved?"done":"failed");
+                if(saved&&ui!=null)ui.event("library",vault.library());
+            });
         });
     }
     @Override public void onAudioSessionIdChanged(int id){

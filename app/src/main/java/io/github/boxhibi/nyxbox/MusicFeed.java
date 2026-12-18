@@ -41,6 +41,55 @@ final class MusicFeed {
         if(rows.length()==0)throw new IOException("Catálogo vacío");
         return rows;
     }
+    static JSONObject profile(JSONObject root,String fallback) throws Exception {
+        JSONObject info=new JSONObject().put("name",fallback);
+        JSONObject header=root.optJSONObject("header");
+        List<JSONObject> headers=find(header,"musicImmersiveHeaderRenderer","musicVisualHeaderRenderer","musicResponsiveHeaderRenderer","musicDetailHeaderRenderer");
+        if(!headers.isEmpty()){
+            JSONObject h=headers.get(0);
+            String name=label(obj(h,"title")),pic=image(h);
+            if(!name.isEmpty())info.put("name",name);
+            if(!pic.isEmpty())info.put("cover",pic);
+            String description=label(obj(h,"description"));
+            if(!description.isEmpty())info.put("description",brief(description));
+        }
+        for(JSONObject v:find(header,"subscriberCountText","longSubscriberCountText","shortSubscriberCountText")){
+            String value=label(v);
+            if(!value.isEmpty()){info.put("subscriberLabel",value);break;}
+        }
+        for(JSONObject v:find(root,"musicDescriptionShelfRenderer")){
+            String desc=label(obj(v,"description"));
+            if(!desc.isEmpty()){info.put("description",brief(desc));break;}
+        }
+        JSONArray albums=new JSONArray(),tracks=new JSONArray(),groups=shelves(root);
+        for(int i=0;i<groups.length();i++){
+            JSONArray list=groups.getJSONObject(i).getJSONArray("items");
+            for(int k=0;k<list.length();k++){
+                JSONObject t=list.getJSONObject(k);
+                if("album".equals(t.optString("kind")))albums.put(t);
+                if("song".equals(t.optString("kind")))tracks.put(t);
+            }
+        }
+        if(tracks.length()==0&&albums.length()==0)throw new IOException("Perfil sin secciones");
+        return new JSONObject().put("profile",info.put("albums",albums)).put("tracks",tracks);
+    }
+    static String brief(String value){
+        String s=value==null?"":value.replaceAll("https?://\\S+","").replaceAll("\\s+"," ").trim();
+        if(s.length()<=180)return s;
+        int i=s.lastIndexOf(' ',180);
+        return s.substring(0,i>120?i:180)+"…";
+    }
+    static JSONObject artistPage(JSONObject args) throws Exception {
+        String id=args.optString("browse"),url=args.optString("id"),name=args.optString("name");
+        if(id.isEmpty()&&url.contains("/channel/"))id=url.split("/channel/",2)[1].split("[?/#]")[0];
+        if(id.matches("UC[A-Za-z0-9_-]{10,75}")){
+            try{
+                return profile(request("browse",new JSONObject().put("browseId",id)),name);
+            }catch(Exception unavailable){url="https://www.youtube.com/channel/"+id;}
+        }
+        JSONObject info=Catalog.artistMeta(url);
+        return new JSONObject().put("profile",info).put("tracks",Catalog.collection(url,true));
+    }
     static JSONArray collection(String id) throws Exception {
         if(!id.matches("(VL|MPRE|UC|OLAK)[a-zA-Z0-9_-]{5,200}"))throw new IOException("Lista no válida");
         JSONArray rows=shelves(request("browse",new JSONObject().put("browseId",id)));
@@ -140,6 +189,12 @@ final class MusicFeed {
             if(!pl.isEmpty())b="VL"+pl;
         }
         JSONObject result=new JSONObject().put("title",name).put("artist",artist(info)).put("cover",picture).put("source","YouTube");
+        for(JSONObject endpoint:find(info,"browseEndpoint")){
+            String id=str(endpoint,"browseId");
+            if(id.matches("UC[A-Za-z0-9_-]{10,75}")){
+                result.put("artistBrowse",id).put("artistUrl","https://www.youtube.com/channel/"+id);break;
+            }
+        }
         if(video.matches("[A-Za-z0-9_-]{11}")){
             String type=str(obj(watch,"watchEndpointMusicSupportedConfigs","watchEndpointMusicConfig"),"musicVideoType");
             boolean clip=type.contains("OMV")||type.contains("UGC")||raw.optString("aspectRatio").contains("16_9");

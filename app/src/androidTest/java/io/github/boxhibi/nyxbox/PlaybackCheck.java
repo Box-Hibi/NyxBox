@@ -48,6 +48,48 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             .putShort((short)16).put("data".getBytes()).putInt(bytes);
         java.nio.file.Files.write(result.toPath(),wav.array());return result;
     }
+    static final class Segment extends java.net.HttpURLConnection {
+        final int start,end;final byte[] all;final boolean truncated;
+        Segment(int start,byte[] all,boolean truncated)throws java.io.IOException{
+            super(new java.net.URL("https://test.invalid/audio"));
+            this.start=start;this.all=all;this.end=Math.min(start+200000,all.length);this.truncated=truncated;
+        }
+        public void connect(){} public boolean usingProxy(){return false;} public void disconnect(){}
+        @Override public int getResponseCode(){return 206;}
+        @Override public String getContentType(){return "audio/wav";}
+        @Override public String getHeaderField(String name){
+            return name.equals("Content-Range")?"bytes "+start+"-"+(end-1)+"/"+all.length:null;
+        }
+        @Override public java.io.InputStream getInputStream(){
+            if(start!=0 && !("bytes="+start+"-").equals(getRequestProperty("Range")))
+                throw new AssertionError("Falta intervalo");
+            return new java.io.ByteArrayInputStream(all,start,end-start-(truncated?1:0));
+        }
+    }
+    void checkDownloads(File audio)throws Exception{
+        final byte[] all=java.nio.file.Files.readAllBytes(audio.toPath());
+        File tmp=new File(audio.getParentFile(),"test-download.part");
+        String id="https://www.youtube.com/watch?v=TestOffline";
+        AtomicInteger part=new AtomicInteger();
+        try{
+            try{
+                Vault.transfer(id,tmp,url->new Segment(0,all,true),(n,total)->{});
+                throw new AssertionError("Se aceptó una descarga incompleta");
+            }catch(java.io.IOException expected){}
+            long n=Vault.transfer(id,tmp,url->new Segment(part.getAndIncrement()*200000,all,false),(written,total)->{
+                if(written>total)throw new AssertionError("Progreso inválido");
+            });
+            if(n!=all.length||part.get()!=2||!Arrays.equals(java.nio.file.Files.readAllBytes(tmp.toPath()),all))
+                throw new AssertionError("Descarga corrupta");
+            JSONObject song=new JSONObject().put("id",id).put("title","Prueba").put("kind","song");
+            deck.vault.saveDownload(song,tmp);
+            if(deck.vault.local(id)==null||!song.getBoolean("downloaded")||!deck.vault.prefs.contains(id))
+                throw new AssertionError("Falta en Descargas");
+            ui(()->{deck.set(new JSONArray().put(song),0,0,true);return null;});
+            until(()->deck.player.isPlaying()&&deck.current().equals(id),"No se pudo abrir la descarga");
+            ui(()->{deck.player.pause();deck.player.clearMediaItems();return null;});
+        }finally{tmp.delete();deck.vault.forget(id);}
+    }
     private static void checkFeed()throws Exception{
         JSONObject p=new JSONObject("{\"playlistItemData\":{\"videoId\":\"NyxTestFile\"},\"flexColumns\":[{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"Song\"}]}}},{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"Name\"}]}}}]}");
         JSONObject clip=new JSONObject("{\"title\":{\"runs\":[{\"text\":\"Clip\"}]},\"navigationEndpoint\":{\"watchEndpoint\":{\"videoId\":\"NyxTestFil2\",\"watchEndpointMusicSupportedConfigs\":{\"watchEndpointMusicConfig\":{\"musicVideoType\":\"MUSIC_VIDEO_TYPE_OMV\"}}}}}");
@@ -99,6 +141,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 report.putString("chart",kinds.toString());
             }
             File valid=silence(app);
+            checkDownloads(valid);
             var miss=new Catalog.Source(Uri.fromFile(new File(app.getCacheDir(),"missing.wav")).toString(),"WAV",128,"missing");
             var wav=new Catalog.Source(Uri.fromFile(valid).toString(),"WAV",96,"valid");
             String key=Catalog.key(ID,false,false);
@@ -168,7 +211,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             ui(()->{deck.player.pause();deck.player.clearMediaItems();deck.save(true);return null;});
             if(!app.getSharedPreferences("session",0).edit().putString("queue","[]").commit())
                 throw new AssertionError("Fallo al limpiar la cola de prueba");
-            report.putString("stream","OK: feed, migration, reorder, recovery, position, pause and skip"+
+            report.putString("stream","OK: feed, offline download, truncation, migration, reorder, recovery, position, pause and skip"+
                 (report.containsKey("chart")?", chart":"")+(report.containsKey("video")?", video + audio":""));result=Activity.RESULT_OK;
         }catch(Throwable failure){report.putString("stream",android.util.Log.getStackTraceString(failure));}
         finally{if(attached)app.unbindService(this);finish(result,report);}

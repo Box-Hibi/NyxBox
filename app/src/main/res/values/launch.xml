@@ -1,0 +1,7 @@
+<resources>
+    <color name="icon_canvas">#F4EEFF</color>
+    <style name="NyxTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#100F19</item>
+        <item name="android:colorAccent">#2BD9C2</item>
+    </style>
+</resources>

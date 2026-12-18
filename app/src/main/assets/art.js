@@ -47,4 +47,21 @@ function icon(key,filled=false,size=23){
  const solid=filled||['play','pause','next','prev','star'].includes(key);
  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${solid?'currentColor':'none'}" stroke="currentColor" stroke-width="${key==='more'?3.6:solid?1:1.8}" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[key]||icons.music}"/></svg>`;
 }
-const logo='<svg width="35" height="35" viewBox="0 0 40 40"><path d="M6 29V12Q6 6 11 11L29 29Q34 34 34 28V11" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" fill="none"/><path fill="var(--accent)" d="M23 2Q23 8 29 8Q23 8 23 14Q23 8 17 8Q23 8 23 2M17 26Q17 32 23 32Q17 32 17 38Q17 32 11 32Q17 32 17 26"/></svg>';
+// Geometry adapted from the five cat vectors provided with NyxBox.
+function mascot(mood='curious'){
+ const sleep=mood==='sleep',love=mood==='love',outline=sleep||love;
+ const heart='M0 8L-9-1Q-13-8-6-10Q-2-11 0-6Q2-11 6-10Q13-8 9-1Z';
+ const eyes=sleep?'<path fill="none" stroke="currentColor" stroke-width="4.4" stroke-linecap="round" d="M-21 4Q-13 14-5 4M5 4Q13 14 21 4"/>':
+ love?[-14,14].map(x=>`<g transform="translate(${x},6)"><path class="heartBeat" d="${heart}"/></g>`).join(''):
+ '<g class="catBlink"><rect x="-18" y="-4" width="10" height="20" rx="5" transform="rotate(-14 -13 6)"/><rect x="8" y="-4" width="10" height="20" rx="5" transform="rotate(14 13 6)"/></g>';
+ return `<svg viewBox="-65 -65 130 130" aria-hidden="true" class="cat ${mood}">
+ ${mood==='curious'?'<g stroke="currentColor" stroke-width="2" fill="none"><circle class="waveRing" r="46"/><circle class="waveRing second" r="46"/></g>':''}
+ ${outline?'':'<circle fill="currentColor" r="46"/>'}
+ <g class="catFace" stroke-width="3.4" stroke-linejoin="round" fill="${outline?'none':'#14122B'}" stroke="${outline?'currentColor':'#14122B'}">
+ ${outline?`<path d="M-31-8L${sleep?'-24-30':'-27-34'}L-11-20Q0-24 11-20L${sleep?'24-30':'27-34'}L31-8L33 8Q33 32 0 35Q-33 32-33 8Z"/>`:
+ '<path d="M-31-8L-11-20Q0-24 11-20L31-8L33 8Q33 32 0 35Q-33 32-33 8Z"/><path class="catEar" d="M-27-34L-11-20L-31-8Z"/><path d="M27-34L11-20L31-8Z"/>'}
+ </g><g fill="currentColor">${eyes}</g>
+ ${sleep?'<g fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"><path class="dream" d="M32-34H42L32-22H42"/><path class="dream second" d="M44-51H51L44-43H51"/></g>':''}
+ </svg>`;
+}
+const logo=mascot('brandCat');

@@ -1,25 +1,26 @@
-# Verificación de NyxBox 1.2.0
+# Verificación de NyxBox 1.3.0
 
-El APK de prueba corresponde a `io.github.boxhibi.nyxbox`, código 3, mínimo API 26 y destino API 36. Se compiló con JDK 21, SDK 37 y Gradle 9.7.1.
+El APK de prueba corresponde a `io.github.boxhibi.nyxbox`, código 4, mínimo API 26 y destino API 36. Se compiló con JDK 21, SDK 37 y Gradle 9.7.1.
 
 ## Resultados
 
 | Comprobación | Resultado |
 | --- | --- |
-| Paquete | Gradle compiló el APK y la instrumentación por separado. apksigner verificó la firma v2 y el certificado coincide con 1.1.0. El APK mide 6 913 202 bytes. Los recursos de la interfaz son HTML, CSS y dos archivos JavaScript. |
-| Android | Instalación limpia en un emulador API 37 x86_64. Se comprobó la bienvenida, el campo de nombre con el teclado abierto y la opción de reintentar en Inicio. |
-| Actualización | Se reprodujeron las pistas de muestra en 1.1.0. Tras instalar 1.2.0 encima, desaparecieron los archivos de muestra y la cola de demostración quedó vacía. |
+| Paquete | Gradle compiló el APK y la instrumentación por separado. apksigner verificó la firma v2 y el certificado coincide con 1.2.0. El APK mide 6 661 830 bytes. Los recursos de la interfaz son HTML, CSS y dos archivos JavaScript. |
+| Android | Se instaló la 1.3.0 sobre la 1.2.0 en un emulador Android API 37 x86_64. Se abrió la bienvenida con el gato, se entró en Inicio y se comprobó la opción de reintentar sin conexión. |
+| Portadas | En Chromium, una respuesta de imagen de 96 px se sustituyó por la de 1200 px después de decodificarla y se reutilizó al mostrar el reproductor. Una segunda petición falló de forma intencionada y se conservó su miniatura. Se verificó que se conserva el elemento de imagen al actualizar las secciones. |
+| Descargas | PlaybackCheck rechazó una respuesta 206 truncada, unió dos fragmentos de un WAV mediante un transporte simulado, comparó el contenido byte a byte y verificó el registro en la biblioteca y la reproducción local. La interfaz mostró avance y permitió reintentar un error simulado. |
 | Catálogo | El lector reconoció pistas y vídeos sin duplicados en un caso controlado. También reconoció álbumes, listas y artistas de una muestra recortada de la respuesta pública de listas de éxitos de julio de 2026 del proyecto [ytmusicapi](https://github.com/sigma67/ytmusicapi). |
 | Cola | Se retiró una entrada heredada, se desplazó la pista seleccionada a otro índice y se comprobó que mantuvo su identificador. La interfaz envió el nuevo índice al arrastrar por el asa. |
 | Vídeo | Con una grabación local de pantalla sin audio y un WAV de prueba por separado, Media3 produjo el primer fotograma y seleccionó las dos pistas. Al volver a audio se conservó el identificador de la canción. |
 | Recuperación | Se simuló una fuente inexistente seguida de un WAV válido. Se comprobó la recuperación desde 2,4 segundos, la cancelación durante una pausa y el cambio a la siguiente pista. |
-| Interfaz | Playwright verificó Inicio, cambio Canción / Vídeo, seis estilos, letras, cola, listas, búsqueda, favoritos, ecualizador, copias, CSV y persistencia. Se comprobó el encaje del reproductor en 360 × 740, 412 × 900 y 844 × 390. |
+| Interfaz | Playwright verificó el arrastre de la píldora, los tres gatos animados, perfiles con enlaces a álbumes, detección de carga, seis formas de botón, seis barras de progreso, Inicio, cambio Canción / Vídeo, seis estilos, letras, cola, listas, búsqueda, favoritos, ecualizador, copias, CSV y persistencia. Se comprobó el encaje del reproductor en 360 × 740, 412 × 900 y 844 × 390. |
 
 ## Límites de las pruebas
 
-El emulador devolvió `UnknownHostException` al consultar Inicio y las listas de éxitos. No se pudo resolver la dirección del servicio. Las comprobaciones con datos de prueba y archivos locales dejan pendientes las recomendaciones en vivo, la búsqueda remota, el tiempo hasta escuchar la primera nota, los videoclips por internet, la precarga, las descargas y las letras en línea. La prueba de vídeo utiliza una superficie de Android y verifica los formatos activos. No evalúa la sincronización perceptible de un videoclip real.
+El emulador devolvió `UnknownHostException` al consultar Inicio y las listas de éxitos. No se pudo resolver la dirección del servicio. Las comprobaciones con datos de prueba y archivos locales dejan pendientes las recomendaciones en vivo, la búsqueda remota, el tiempo hasta escuchar la primera nota, los videoclips por internet, la precarga, las descargas reales por internet y las letras en línea. La prueba de vídeo utiliza una superficie de Android y verifica los formatos activos. No evalúa la sincronización perceptible de un videoclip real.
 
-Se ejecutó el emulador sin salida de sonido. Quedan por comprobar la calidad audible, los efectos, las rutas Bluetooth, el widget en un lanzador real, las versiones antiguas de Android y el rendimiento en un teléfono físico.
+El emulador sin salida de sonido llegó a mostrar un aviso de que la interfaz del sistema no respondía durante la primera apertura. Tras esperar, se pudo entrar en NyxBox. La carga del equipo impide usar este ensayo para estimar la fluidez o el tiempo de arranque en un teléfono. Quedan por comprobar la calidad audible, los efectos, las rutas Bluetooth, el widget en un lanzador real, las versiones antiguas de Android y el rendimiento en un teléfono físico.
 
 ## Repetir las pruebas
 
@@ -57,7 +58,7 @@ adb shell am instrument -w io.github.boxhibi.nyxbox.test/io.github.boxhibi.nyxbo
 Resultado observado en el emulador
 
 ```text
-OK: feed, migration, reorder, recovery, position, pause and skip, chart, video + audio
+OK: feed, offline download, truncation, migration, reorder, recovery, position, pause and skip, chart, video + audio
 ```
 
 Las dos últimas comprobaciones son opcionales. Se activan cuando la caché privada de la aplicación contiene `test-chart.json` con una respuesta de listas que incluya álbumes, listas y artistas, o `test-video.mp4` con una pista de vídeo sin audio. Los archivos de prueba no se distribuyen en el APK.
@@ -75,5 +76,5 @@ En el entorno de desarrollo original se usó la caché local de dependencias por
 SHA-256 del APK probado
 
 ```text
-55db4a271d9fbae0efeb3e39eec18e124af38f43c67386def62e30da6dc75e23
+865d75e79621c27b2ec320c4013b999b795120a6ca995982ecc842e1990a1e6b
 ```

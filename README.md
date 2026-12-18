@@ -1,8 +1,17 @@
-# NyxBox 1.2.0
+# NyxBox 1.3.0
 
 Reproductor para Android con interfaz en español, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. NyxBox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
 
 [Mapa de pantallas y comparación con Mochy](docs/EXPERIENCIA.md) · [Pruebas y limitaciones](docs/PRUEBAS.md) · [Licencia](LICENSE)
+
+## Cambios en la versión de prueba
+
+- El gato claro es el ícono de Android. Al abrir la aplicación se dibuja el contorno durante la preparación de la vista. La animación funciona sin consultar el catálogo.
+- Toca un destino de la barra flotante o desliza el indicador entre las cuatro pestañas. Los botones reaccionan al toque con una deformación breve y un giro del símbolo.
+- Durante la carga aparecen siluetas con un reflejo en movimiento. El gato curioso acompaña las búsquedas. Si falla la petición se mantiene el acceso a la colección local y al reintento.
+- Las portadas destacadas y el reproductor solicitan versiones más grandes en los servidores compatibles. Se conserva la miniatura mientras se decodifica la imagen. Las listas públicas de Inicio utilizan una canción de la lista o un símbolo de colección. La resolución depende del material disponible.
+- En un perfil de artista, la imagen ocupa la cabecera. La descripción, los suscriptores y las publicaciones aparecen cuando el catálogo los proporciona.
+- Las descargas verifican los fragmentos, el tamaño y la existencia de una pista de audio antes de aparecer en Biblioteca. Las descargas en curso muestran su avance y las fallidas se pueden reintentar.
 
 ## Primeros pasos
 
@@ -10,10 +19,12 @@ Reproductor para Android con interfaz en español, biblioteca local y recomendac
 2. En **Inicio**, desliza la portada destacada o toca una canción de **Selección rápida**. El botón de actualización vuelve a consultar el catálogo. Las secciones disponibles dependen de la respuesta de YouTube Music. La selección pública puede diferir de la de tu cuenta.
 3. En **Buscar**, elige una canción, un vídeo, un artista, un álbum o una lista. También puedes pegar una URL pública compatible. **Mi música** busca en tu colección. Para añadir archivos del teléfono, abre **Biblioteca → +**.
 4. Toca el minirreproductor. Desliza la portada hacia un lado para cambiar de pista, hacia arriba para abrir **A continuación** y hacia abajo para minimizar. Arrastra el asa de una canción para reordenar la cola.
-5. Mantén pulsada la portada para abrir **Personalizar**. Compara las seis vistas previas y toca una para aplicarla. Edita por separado fondo, botones, barra de progreso y presentación de Inicio.
+5. Mantén pulsada la portada para abrir **Personalizar**. Compara las seis vistas previas y toca una para aplicarla. Prueba los botones **Cristal**, **Cuadrado** y **Aro** y las barras **Onda**, **Luz** y **Tramos**. También puedes editar el fondo, la presentación de Inicio y el movimiento.
 6. Abre **Letra** y toca **Aa** para ajustar el tamaño, la alineación y la animación. Toca una línea con marca de tiempo para escucharla. Puedes importar un archivo LRC y corregir el desfase.
 7. Para un tema compatible, alterna **Canción** y **Vídeo**. Algunas publicaciones solo muestran una imagen fija. Usa **Buscar videoclip** en el menú de la canción para elegir otro resultado.
 8. **Perfil → Reproducción** reúne velocidad, calidad, ahorro de datos, omisión de silencios, resolución de vídeo y temporizador. **Sonido** permite ajustar el ecualizador, los graves y la virtualización cuando el dispositivo los admite.
+
+Al añadir una pista a favoritos, el gato enamorado aparece unos instantes. El gato dormido acompaña el temporizador. **Personalizar → Movimiento → Sin animación** reduce los efectos de la interfaz.
 
 ## Música en línea y sin conexión
 
@@ -58,6 +69,6 @@ En Windows ejecuta `gradlew.bat :app:assembleDebug`. El instalador se genera en 
 
 NyxBox consulta el catálogo web sin iniciar sesión mediante una integración no oficial. No admite sincronización de cuentas. Usa el estado de la conexión para limitar la precarga. La caché es temporal y las descargas son independientes. Al cargar Inicio, buscar o reproducir en línea se contacta al proveedor elegido y a sus servidores de contenido. Las carátulas remotas también requieren conexión. La consulta de letras comparte con LRCLIB el título, el artista y la duración. Las copias JSON pueden contener rutas de documentos, datos de la biblioteca y letras. Guárdalas en un lugar privado. No se incluyen claves de servicios ni de firma en este repositorio.
 
-Diseño y código de NyxBox desarrollados de forma independiente. La navegación se inspira en [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. La app utiliza [AndroidX Media3](https://github.com/androidx/media), [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.1) y [LRCLIB](https://lrclib.net/). No hay afiliación con estos proyectos ni con las plataformas musicales. Respeta las condiciones de cada proveedor y los permisos de los titulares de la música.
+El ícono, el trazado inicial y los estados animados del gato adaptan los vectores proporcionados por el responsable del proyecto. La navegación se inspira en [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. La app utiliza [AndroidX Media3](https://github.com/androidx/media), [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.1) y [LRCLIB](https://lrclib.net/). No hay afiliación con estos proyectos ni con las plataformas musicales. Respeta las condiciones de cada proveedor y los permisos de los titulares de la música.
 
 El código se distribuye bajo la licencia GNU GPL v3 incluida en el repositorio. Las dependencias conservan sus respectivas licencias.

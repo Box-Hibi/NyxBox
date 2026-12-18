@@ -61,7 +61,7 @@ final class Catalog extends Downloader {
     static String cover(List<Image> images){
         if(images==null || images.isEmpty()) return "";
         Image best=images.get(0);
-        for(Image i:images) if(i.getWidth()>best.getWidth() && i.getWidth()<=1000) best=i;
+        for(Image i:images) if(i.getWidth()>best.getWidth() && i.getWidth()<=2200) best=i;
         String url=best.getUrl();
         return url.startsWith("//")?"https:"+url:url;
     }
@@ -80,7 +80,9 @@ final class Catalog extends Downloader {
                 o.put("artist",s.getUploaderName()).put("artistUrl",s.getUploaderUrl()).put("duration",Math.max(0,s.getDuration()));
             } else if(info instanceof PlaylistInfoItem p){
                 o.put("kind","list").put("artist",p.getUploaderName()).put("count",p.getStreamCount());
-            } else if(info instanceof ChannelInfoItem) o.put("kind","artist");
+            } else if(info instanceof ChannelInfoItem channel){
+                o.put("kind","artist").put("subscribers",channel.getSubscriberCount());
+            }
             else continue;
             result.put(o);
         }
@@ -112,6 +114,14 @@ final class Catalog extends Downloader {
     }
     static JSONArray query(StreamingService p,String q,String filter) throws Exception {
         return items(SearchInfo.getInfo(p,p.getSearchQHFactory().fromQuery(q,Collections.singletonList(filter),"")).getRelatedItems());
+    }
+    static JSONObject artistMeta(String url) throws Exception {
+        if(!supported(url))throw new IOException();
+        ChannelInfo channel=ChannelInfo.getInfo(NewPipe.getServiceByUrl(url),url);
+        String pic=cover(channel.getAvatars());
+        if(pic.isEmpty())pic=cover(channel.getBanners());
+        return new JSONObject().put("subscribers",channel.getSubscriberCount()).put("cover",pic)
+            .put("name",channel.getName()).put("description",MusicFeed.brief(channel.getDescription()));
     }
     static JSONArray collection(String url,boolean artist) throws Exception {
         if(!supported(url)) throw new IOException();
