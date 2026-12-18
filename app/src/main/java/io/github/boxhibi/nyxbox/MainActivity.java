@@ -126,7 +126,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     if(cmd.equals("ready")){ready=true;applyTopInset();initial();return;}
                     if(deck==null){event("toast","El reproductor se está iniciando");return;}
                     switch(cmd){
-                        case "search","collection","lyrics" -> network(cmd,a);
+                        case "search","collection","lyrics","feed","station" -> network(cmd,a);
                         case "stats" -> event("stats",deck.stats());
                         case "pick" -> {
                             int request=a.optInt("type");
@@ -174,7 +174,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                 res.put("token",a.optInt("token")).put("id",a.optString("id"));
                 Object data=switch(cmd){
                     case "search" -> Catalog.search(a.getString("q").trim(),a.optString("src"),a.optString("kind"));
-                    case "collection" -> Catalog.collection(a.getString("id"),a.optBoolean("artist"));
+                    case "feed" -> MusicFeed.load(a.optString("area"));
+                    case "station" -> MusicFeed.radio(a.getString("videoId"));
+                    case "collection" -> a.has("browse")?MusicFeed.collection(a.getString("browse")):
+                        Catalog.collection(a.getString("id"),a.optBoolean("artist"));
                     default -> Catalog.lyrics(a.getString("title"),a.optString("artist"),a.optLong("duration"));
                 };
                 res.put("data",data);
@@ -186,7 +189,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             if(work.isCancelled() || !sent.compareAndSet(false,true))return;
             work.cancel(true);
             try{event(cmd,new JSONObject().put("token",a.optInt("token")).put("id",a.optString("id")).put("error",true));}catch(Exception ignored){}
-        },cmd.equals("collection")?45000:interactive?12500:18000);
+        },cmd.equals("collection")?30000:interactive?12500:18000);
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);

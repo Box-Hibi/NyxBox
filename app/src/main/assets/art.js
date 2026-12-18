@@ -1,5 +1,13 @@
 'use strict';
 const icons={
+ grip:'M5 8.5h14M5 15.5h14',
+ minus:'M5 12h14',
+ sync:'M4 10a8 8 0 0 1 14-3l2 3m0-6v6h-6M20 14a8 8 0 0 1-14 3l-2-3m0 6v-6h6',
+ align:'M3 5h18M7 10h10M3 15h18M6 20h12',
+ blur:'M5 5q7-7 14 0t0 14q-7 7-14 0T5 5M12 2v20M16 7h.1M16 12h.1M16 17h.1M19 10h.1M19 14h.1',
+ custom:'M5 3h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM7 20h10M8 12l2.8-3 2.2 2 2-2.5 2.2 3.5',
+ flow:'M4 3h16v10H4zM4 17h10M4 21h7',
+ grid:'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
  skip:'M12 12l-8 6q-2 1-2-1V7q0-2 2-1l8 6V7q0-2 2-1l8 5q1.5 1 0 2l-8 5q-2 1-2-1z',
  rewind:'M12 12l8 6q2 1 2-1V7q0-2-2-1l-8 6V7q0-2-2-1l-8 5q-1.5 1 0 2l8 5q2 1 2-1z',
  spark:'M12 1Q12 12 23 12Q12 12 12 23Q12 12 1 12Q12 12 12 1',
@@ -30,7 +38,7 @@ const icons={
  tune:'M4 6h6m4 0h6M10 4h4v4h-4zM4 12h12m4 0h1M15 10h4v4h-4zM4 18h2m4 0h10M6 16h4v4H6z',
  star:'M12 2Q12 12 22 12Q12 12 12 22Q12 12 2 12Q12 12 12 2',
  link:'M9 15l6-6M10 7l2-2a5 5 0 0 1 7 7l-2 2M14 17l-2 2a5 5 0 0 1-7-7l2-2',
- edit:'M4 16 17 3l4 4-13 13-5 1zM14 6l4 4',video:'M3 5h18v14H3zM10 9l5 3-5 3z',
+ edit:'M4 16 17 3l4 4-13 13-5 1zM14 6l4 4',video:'M6 4.5h12q3.5 0 3.5 3.5v8q0 3.5-3.5 3.5H6q-3.5 0-3.5-3.5V8q0-3.5 3.5-3.5zM10 9l5 3-5 3z',
  trash:'M4 6h16M6 6l1 15h10l1-15M9 6V3h6v3M10 10v7m4-7v7',
  headphones:'M3 17v-5a9 9 0 1 1 18 0v5M3 14h4v7H5q-2 0-2-2zM21 14h-4v7h2q2 0 2-2z',
  up:'m5 15 7-7 7 7',moon:'M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z'
@@ -40,15 +48,3 @@ function icon(key,filled=false,size=23){
  return `<svg aria-hidden="true" width="${size}" height="${size}" viewBox="0 0 24 24" fill="${solid?'currentColor':'none'}" stroke="currentColor" stroke-width="${key==='more'?3.6:solid?1:1.8}" stroke-linejoin="round" stroke-linecap="round"><path d="${icons[key]||icons.music}"/></svg>`;
 }
 const logo='<svg width="35" height="35" viewBox="0 0 40 40"><path d="M6 29V12Q6 6 11 11L29 29Q34 34 34 28V11" stroke="currentColor" stroke-width="5.5" stroke-linecap="round" fill="none"/><path fill="var(--accent)" d="M23 2Q23 8 29 8Q23 8 23 14Q23 8 17 8Q23 8 23 2M17 26Q17 32 23 32Q17 32 17 38Q17 32 11 32Q17 32 17 26"/></svg>';
-const palettes=[
- ['#151334','#8049bb','#ff8d87','#ffe8c6','#381e59','#271841','#110f28'],
- ['#061837','#086e84','#94efcf','#dffff1','#1b5366','#143b4b','#081a31'],
- ['#491335','#de4266','#ffb654','#fff6c5','#873650','#551f44','#210e2c'],
- ['#050927','#435bbc','#d794f2','#fff1ed','#443383','#2b2862','#14112e'],
- ['#0e1b37','#258bc0','#ffbdc4','#ffefe7','#486092','#233e76','#0b1533'],
- ['#221536','#9c516e','#ecd38c','#fffadb','#7a4a48','#422540','#25142d']
-];
-function hash(t){let h=7;for(const c of String(t))h=(h*31+c.charCodeAt(0))>>>0;return h}
-function landscape(n=0){
- return 'cover'+(Math.abs(Math.floor(Number(n)||0))%3)+'.webp';
-}

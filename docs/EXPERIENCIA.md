@@ -1,20 +1,20 @@
 # Pantallas, navegación y experiencia
 
-La referencia es la versión de Android descrita en la [guía de Mochy](https://mochy.fun/wiki/) y en su [grafo de navegación](https://github.com/realidkroo/Mochy-Music/blob/main/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/NavigationBuilder.kt). La comparación describe cómo se recorre cada producto y qué se puede probar en NyxBox 1.1.0.
+La referencia es la versión de Android descrita en la [guía de Mochy](https://mochy.fun/wiki/) y en su [grafo de navegación](https://github.com/realidkroo/Mochy-Music/blob/main/app/src/main/kotlin/com/mochyy/mochymusic/ui/screens/NavigationBuilder.kt). La comparación describe cómo se recorre cada producto y qué se puede probar en NyxBox 1.2.0.
 
 ## Estructura
 
 | Pantalla | Flujo observado en Mochy | Resolución en NyxBox |
 | --- | --- | --- |
-| Bienvenida | Perfil, importación opcional y comprobación de desenfoque. | Nombre opcional. Se puede escuchar en el primer inicio. La importación queda en Biblioteca y el desenfoque en Perfil. |
-| Inicio | Carrusel de sugerencias, temas recientes y selecciones personales. | Portada panorámica con desplazamiento lateral, reproducción y favorito. Debajo se agrupan escuchas recientes, listas, géneros y selección aleatoria. El historial y las estadísticas determinan el orden de la mezcla. |
+| Bienvenida | Perfil, importación opcional y comprobación de desenfoque. | Nombre opcional. El nombre se escribe directamente sobre el fondo. Se consulta el catálogo al entrar. La importación queda en Biblioteca y el desenfoque en Perfil. |
+| Inicio | Carrusel de sugerencias, temas recientes y selecciones personales. | Hasta seis portadas destacadas y dieciocho temas de acceso rápido, vídeos y secciones del catálogo público de YouTube Music. Las recomendaciones no usan el historial privado del teléfono. |
 | Buscar | Géneros y estados de ánimo, resultados por tipo y acceso a páginas de detalle. | Catálogo y biblioteca, filtros por tipo y selección manual dentro del botón de ajustes. Las coincidencias locales se muestran mientras se esperan los resultados de internet. |
 | Biblioteca | Filtros por procedencia, música local, importaciones, caché y descargas. | Vista general, locales, descargas, listas, artistas y álbumes. Los accesos rápidos abren favoritos, historial y más sonadas. |
 | Colección | Páginas de artista, álbum, lista y secciones del inicio. | Cabecera con portada, duración, reproducción, mezcla, descarga y lista de pistas. Una lista propia también permite añadir, renombrar, quitar canciones y eliminar. |
 | Perfil | Estadísticas, recapitulaciones y acceso a ajustes. | Nombre y avatar editables, minutos, canciones, favoritos, ranking por período, aspecto, sonido, fuentes, temporizador y copias. |
 | Minirreproductor | Barra sobre las pestañas con acceso al reproductor. | Permanece activo al navegar. Muestra el progreso y permite pausar y pasar a la siguiente canción. Un toque o un gesto hacia arriba abre la portada. |
-| Reproductor | Portada, información del formato, reproducción, vídeo y varios estilos. | Modos Inmersivo, Estudio, Vinilo y Póster, fondo de portada, progreso, favorito, cola y letra. El origen y los datos técnicos quedan fuera de los controles. |
-| Letras y cola | Letras temporizadas y acciones sobre las siguientes pistas. | Paneles sobre el reproductor. El primero admite LRC y corrección de tiempo. El segundo permite saltar, reordenar, quitar y guardar la cola. |
+| Reproductor | Portada, información del formato, reproducción, vídeo y varios estilos. | Modos Inmersivo, Esencial, Tocadiscos, Instantánea, Disco y Nocturno. El selector Canción / Vídeo aparece en pistas compatibles. El origen y los datos técnicos quedan fuera de los controles. |
+| Letras y cola | Letras temporizadas y acciones sobre las siguientes pistas. | Paneles sobre el reproductor. El primero admite LRC, corrección de tiempo, tres modos de resaltado y tamaño ajustable. El segundo permite saltar, arrastrar por el asa, quitar y guardar la cola. |
 | Sonido | Ecualización, efectos, calidad de audio, mezcla y simulación espacial. | Cinco controles de ecualización, perfiles, refuerzo de graves, virtualización del dispositivo y selección de calidad. |
 
 ## Recorridos
@@ -22,14 +22,28 @@ La referencia es la versión de Android descrita en la [guía de Mochy](https://
 - **Escuchar una canción**. Buscar → resultado → minirreproductor → portada → letra o cola. El audio continúa al regresar a cualquiera de las cuatro pestañas.
 - **Preparar música sin conexión**. Biblioteca → + → seleccionar archivos. Para una canción en línea autorizada, menú de la pista → descargar → confirmar → Biblioteca → Descargas.
 - **Crear una lista**. Biblioteca → Crear lista → nombre → añadir canciones. El menú de una pista permite enviarla a cualquier lista. También se puede guardar una búsqueda o la cola completa.
-- **Personalizar**. Perfil → Apariencia o pulsación larga en la portada. Toca el destello para acceder a las miniaturas de cada estilo. Permite elegir avatar en Perfil, color, tipografía, esquinas, navegación flotante y velocidad de animación. Los cambios se guardan en el dispositivo.
+- **Personalizar**. Perfil → Apariencia o pulsación larga en la portada. El carrusel de estilos muestra una vista previa de la canción. Selecciona un diseño y ajusta el fondo, los botones, el progreso, el color, la tipografía y las esquinas. Los cambios se guardan en el dispositivo.
 - **Volver**. El gesto Atrás cierra primero el panel, después el reproductor y luego el detalle. Desde una pestaña secundaria vuelve a Inicio. Al salir de Inicio, la actividad pasa al fondo.
 
 ## Decisiones visuales
 
-La referencia visual son las [capturas de Mochy](https://github.com/realidkroo/Mochy-Music/tree/main/fastlane/metadata/android/en-US/images/phoneScreenshots). NyxBox usa su propia marca, tres ilustraciones originales y un destello como atajo de personalización. El fondo negro deja que el color de cada portada domine el reproductor. La barra inferior tiene cuatro destinos y un indicador que se desplaza entre ellos.
+La referencia visual son las [capturas de Mochy](https://github.com/realidkroo/Mochy-Music/tree/main/fastlane/metadata/android/en-US/images/phoneScreenshots). NyxBox usa su propia marca, las carátulas de cada publicación y un editor de estilos con vista previa. El fondo negro deja que el color de cada portada domine el reproductor. La barra inferior tiene cuatro destinos y un indicador que se desplaza entre ellos.
 
 El carrusel mueve la imagen y el texto a distintas velocidades. Al tocar el minirreproductor, la carátula se amplía hacia la posición que ocupa en el reproductor. Al arrastrarla, la imagen sigue el gesto y cambia de pista o se contrae. El indicador de reproducción cambia sin reconstruir la portada. La opción **Sin animación** y la preferencia de movimiento reducido del sistema desactivan los efectos.
+
+## Detalles del reproductor
+
+La separación de ajustes se inspira en el [editor de Mochy](https://github.com/realidkroo/Mochy-Music/blob/main/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/PlayerStudioOverlays.kt). La vista previa permite distinguir la proporción de la portada y la disposición de los controles antes de cerrar el panel. El gesto largo en la carátula abre el editor tras 550 ms.
+
+La [presentación animada de las letras](https://github.com/realidkroo/Mochy-Music/blob/main/app/src/main/kotlin/com/mochyy/mochymusic/ui/player/LyricsGlowLine.kt) orientó los controles de NyxBox. **Aa** cambia el tamaño de 20 a 56 px y permite centrar, alinear a la izquierda o atenuar los versos secundarios. **Karaoke** estima cuánto resaltar con el tiempo transcurrido entre dos líneas. **Elevar** anima la entrada del verso y **Fijo** cambia el resaltado sin desplazamiento suave. La precisión corresponde a las marcas de tiempo del archivo. Las letras sin ellas se leen manualmente.
+
+El asa de dos líneas de **A continuación** permite desplazar una canción y acercarla a los bordes para hacer avanzar la lista. El servicio mueve el elemento de la cola sin reiniciar el reproductor. El asa también admite las flechas arriba y abajo del teclado.
+
+## Origen de las recomendaciones
+
+NyxBox solicita Inicio y las listas de éxitos de Ecuador a YouTube Music. Da acceso a las listas, álbumes y artistas y abre algunas colecciones para llenar la selección rápida. La sección de vídeos agrupa publicaciones identificadas como clips. Cuando solo hay canciones, las tarjetas **Buscar videoclips** buscan versiones por título y artista.
+
+La selección pública no requiere credenciales y puede variar por región o disponibilidad. Los géneros son atajos de búsqueda. La app guarda la respuesta reciente para la siguiente apertura y permite actualizarla. Si la primera conexión falla, ofrece reintentar o abrir la búsqueda. Al actualizar se retiran las pistas de demostración de versiones anteriores.
 
 ## Reproducción y tiempos de espera
 
@@ -44,5 +58,3 @@ En el [servicio de reproducción de Mochy](https://github.com/realidkroo/Mochy-M
 ## Diferencias de alcance
 
 Esta versión no cubre todas las funciones de Mochy. No incorpora inicio de sesión ni sincronización de cuentas de plataformas, Discord, scrobbling, salas sociales, tienda de módulos, audio por buses, fundido cruzado, simulación 3D de sala, traducción o letras flotantes, Chromecast, interfaces específicas de Android Auto o TV, actualizador integrado ni copia automática en la nube. Tampoco garantiza reproducción, descarga o vídeo para cada resultado de un catálogo externo. Las listas externas se importan mediante enlaces públicos compatibles o CSV.
-
-Los títulos y artistas de las tres pistas integradas son ficticios. El audio se sintetiza localmente y permite comprobar la cadena completa de reproducción sin utilizar un catálogo externo.

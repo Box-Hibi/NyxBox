@@ -98,13 +98,14 @@ final class Catalog extends Downloader {
             case "artist" -> "music_artists";
             case "album" -> "music_albums";
             case "list" -> "music_playlists";
-            case "video" -> "videos";
+            case "video" -> "music_videos";
             default -> "music_songs";
         };
         if(src.equals("sc")) filter=type.equals("artist")?"users":type.equals("song")?"tracks":"playlists";
         if(src.equals("bc")) filter="all";
         try{
             JSONArray a=query(provider,q,filter);
+            if(type.equals("video"))for(int i=0;i<a.length();i++)a.getJSONObject(i).put("clip",true);
             if(a.length()>0 || provider!=ServiceList.YouTube || type.equals("video")) return a;
         } catch(Exception e){if(provider!=ServiceList.YouTube || type.equals("video")) throw e;}
         return query(provider,q,type.equals("artist")?"channels":type.equals("song")?"videos":"playlists");
@@ -157,7 +158,7 @@ final class Catalog extends Downloader {
     static final Map<String,FutureTask<Options>> pending=new ConcurrentHashMap<>();
     static String key(String id,boolean low,boolean video){return id+(video?"|video":low?"|eco":"|audio");}
     static void invalidate(String id){
-        streams.remove(key(id,false,false));streams.remove(key(id,true,false));streams.remove(key(id,false,true));
+        streams.remove(key(id,false,false));streams.remove(key(id,true,false));streams.keySet().removeIf(s->s.startsWith(id+"|video"));
     }
     static void recover(String id,boolean low,int attempt){
         String k=key(id,low,false);
@@ -165,13 +166,16 @@ final class Catalog extends Downloader {
         if(options!=null && (attempt>1 || !options.advance()))streams.remove(k,options);
     }
     static Source resolve(String id,boolean low,boolean video) throws Exception {
+        return resolve(id,low,video,false,720);
+    }
+    static Source resolve(String id,boolean low,boolean video,boolean split,int height) throws Exception {
         if(!supported(id))throw new IOException("Enlace no compatible");
-        String k=key(id,low,video);
+        String k=key(id,low,video)+(video?(split?"|split":"|muxed")+height:"");
         Options cached=streams.get(k);
         long now=System.currentTimeMillis();
         if(cached!=null && now-cached.created<900000)return cached.current();
         FutureTask<Options> fresh=new FutureTask<>(()->{
-            Options result=extract(id,low,video);
+            Options result=extract(id,low,video,split,height);
             if(streams.size()>=64)streams.clear();
             streams.put(k,result);
             return result;
@@ -181,15 +185,22 @@ final class Catalog extends Downloader {
         try{fresh.run();return fresh.get().current();}
         finally{pending.remove(k,fresh);}
     }
-    private static Options extract(String id,boolean low,boolean video) throws Exception {
+    private static Options extract(String id,boolean low,boolean video,boolean split,int height) throws Exception {
         var extractor=NewPipe.getServiceByUrl(id).getStreamExtractor(id);
         extractor.fetchPage();
         ArrayList<Source> choices=new ArrayList<>();
         if(video){
-            for(VideoStream v:extractor.getVideoStreams()){
-                if(v.isUrl() && v.getDeliveryMethod()==DeliveryMethod.PROGRESSIVE_HTTP && !v.isVideoOnly() && v.getContent().startsWith("https://"))
-                    choices.add(new Source(v.getContent(),"Vídeo",0,v.getContent()));
+            var list=split?extractor.getVideoOnlyStreams():extractor.getVideoStreams();
+            for(VideoStream v:list){
+                if(!v.isUrl() || v.getDeliveryMethod()!=DeliveryMethod.PROGRESSIVE_HTTP ||
+                    v.isVideoOnly()!=split || !v.getContent().startsWith("https://"))continue;
+                int h=v.getHeight();
+                if(h<=0)try{h=Integer.parseInt(v.getResolution().split("p")[0]);}catch(Exception ignored){}
+                String codec=String.valueOf(v.getCodec());
+                int score=(h<=height?height-h:10000+h)+(codec.startsWith("avc")?0:50);
+                choices.add(new Source(v.getContent(),codec,score,v.getContent()));
             }
+            choices.sort(Comparator.comparingInt(s->s.kbps));
         }else{
             Set<String> seen=new HashSet<>();
             for(AudioStream a:extractor.getAudioStreams()){
@@ -214,7 +225,7 @@ final class Catalog extends Downloader {
         String args="track_name="+Uri.encode(title)+"&artist_name="+Uri.encode(artist);
         for(int k=0;k<2;k++){
             HttpURLConnection c=open("https://lrclib.net/api/"+(k==0?"get?":"search?")+args+(k==0 && duration>0?"&duration="+duration:""));
-            c.setRequestProperty("User-Agent","NyxBox/1.0 (https://github.com/Box-Hibi/NyxBox)");
+            c.setRequestProperty("User-Agent","NyxBox/1.2 (https://github.com/Box-Hibi/NyxBox)");
             try{
                 if(c.getResponseCode()!=200) continue;
                 String body=text(c.getInputStream(),3000000);

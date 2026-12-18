@@ -16,7 +16,12 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
     private final CountDownLatch bound=new CountDownLatch(1);
     private Deck deck;
     private static final String ID="https://www.youtube.com/watch?v=NyxTestFile";
-    @Override public void onCreate(Bundle args){super.onCreate(args);start();}
+    private boolean live;
+    @Override public void onCreate(Bundle args){
+        super.onCreate(args);
+        live=args!=null && "true".equals(args.getString("live"));
+        start();
+    }
     @Override public void onServiceConnected(ComponentName name,IBinder binder){
         deck=((Deck.Link)binder).get();bound.countDown();
     }
@@ -32,26 +37,111 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             Thread.sleep(35);
         }
     }
+    private static final String SECOND="https://www.youtube.com/watch?v=NyxTestFil2";
+    // Silence is test data only. There is no sample audio in the application.
+    private static File silence(Context app)throws Exception{
+        File result=new File(app.getCacheDir(),"fixture.wav");
+        int bytes=12*32000;
+        var wav=java.nio.ByteBuffer.allocate(bytes+44).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        wav.put("RIFF".getBytes()).putInt(bytes+36).put("WAVEfmt ".getBytes()).putInt(16)
+            .putShort((short)1).putShort((short)1).putInt(16000).putInt(32000).putShort((short)2)
+            .putShort((short)16).put("data".getBytes()).putInt(bytes);
+        java.nio.file.Files.write(result.toPath(),wav.array());return result;
+    }
+    private static void checkFeed()throws Exception{
+        JSONObject p=new JSONObject("{\"playlistItemData\":{\"videoId\":\"NyxTestFile\"},\"flexColumns\":[{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"Song\"}]}}},{\"musicResponsiveListItemFlexColumnRenderer\":{\"text\":{\"runs\":[{\"text\":\"Name\"}]}}}]}");
+        JSONObject clip=new JSONObject("{\"title\":{\"runs\":[{\"text\":\"Clip\"}]},\"navigationEndpoint\":{\"watchEndpoint\":{\"videoId\":\"NyxTestFil2\",\"watchEndpointMusicSupportedConfigs\":{\"watchEndpointMusicConfig\":{\"musicVideoType\":\"MUSIC_VIDEO_TYPE_OMV\"}}}}}");
+        JSONArray cards=new JSONArray().put(new JSONObject().put("musicResponsiveListItemRenderer",p))
+            .put(new JSONObject().put("musicTwoRowItemRenderer",clip)).put(new JSONObject().put("musicTwoRowItemRenderer",clip));
+        JSONArray groups=MusicFeed.shelves(new JSONObject().put("contents",new JSONObject().put("musicCarouselShelfRenderer",new JSONObject().put("contents",cards))));
+        JSONArray result=groups.getJSONObject(0).getJSONArray("items");
+        if(result.length()!=2||!result.getJSONObject(1).getBoolean("clip")||
+            !result.getJSONObject(0).getString("artist").equals("Name"))throw new AssertionError("Error en las secciones");
+    }
     @Override public void onStart(){
         Context app=getTargetContext();
         Bundle report=new Bundle();
         int result=Activity.RESULT_CANCELED;
         boolean attached=false;
         try{
+            if(live){
+                StringBuilder findings=new StringBuilder();
+                for(String area:new String[]{"home","charts"}){
+                    long start=SystemClock.elapsedRealtime();
+                    try{
+                        JSONArray groups=MusicFeed.load(area);
+                        findings.append(area).append(" shelves=").append(groups.length());
+                    }catch(Exception|LinkageError e){
+                        findings.append(area).append(" ").append(e.getClass().getSimpleName());
+                        if(e.getCause()!=null)findings.append(" / ").append(e.getCause().getClass().getSimpleName());
+                    }
+                    findings.append(" ").append(SystemClock.elapsedRealtime()-start).append(" ms\n");
+                }
+                report.putString("stream",findings.toString());
+                result=Activity.RESULT_OK;
+                return;
+            }
             if(!"[]".equals(app.getSharedPreferences("session",0).getString("queue","[]")))
                 throw new AssertionError("Usa un emulador de prueba sin cola guardada.");
             attached=app.bindService(new Intent(app,Deck.class).setAction("nyx.local"),this,Context.BIND_AUTO_CREATE);
             if(!attached||!bound.await(12,TimeUnit.SECONDS))throw new AssertionError("Falta servicio");
-            File valid=deck.vault.render("demo:0");
+            checkFeed();
+            File chart=new File(app.getCacheDir(),"test-chart.json");
+            if(chart.exists()){
+                String json=new String(java.nio.file.Files.readAllBytes(chart.toPath()),java.nio.charset.StandardCharsets.UTF_8);
+                JSONArray parsed=MusicFeed.shelves(new JSONObject(json));
+                java.util.Set<String> kinds=new java.util.HashSet<>();
+                for(int i=0;i<parsed.length();i++){
+                    JSONArray values=parsed.getJSONObject(i).getJSONArray("items");
+                    for(int j=0;j<values.length();j++)kinds.add(values.getJSONObject(j).getString("kind"));
+                }
+                if(!kinds.containsAll(Arrays.asList("album","list","artist")))throw new AssertionError("Secciones obtenidas "+kinds);
+                report.putString("chart",kinds.toString());
+            }
+            File valid=silence(app);
             var miss=new Catalog.Source(Uri.fromFile(new File(app.getCacheDir(),"missing.wav")).toString(),"WAV",128,"missing");
             var wav=new Catalog.Source(Uri.fromFile(valid).toString(),"WAV",96,"valid");
             String key=Catalog.key(ID,false,false);
+            Catalog.streams.put(Catalog.key(SECOND,false,false),new Catalog.Options(Arrays.asList(wav)));
             JSONObject bad=new JSONObject().put("kind","song").put("id",ID).put("title","Prueba");
-            JSONObject local=new JSONObject().put("kind","song").put("id","demo:1").put("title","Segunda");
+            JSONObject local=new JSONObject().put("kind","song").put("id",SECOND).put("title","Segunda");
             JSONArray tracks=new JSONArray().put(bad).put(local);
+            File clip=new File(app.getCacheDir(),"test-video.mp4");
+            if(clip.length()>0){
+                var mp4=new Catalog.Source(Uri.fromFile(clip).toString(),"AVC",0,"clip");
+                var surfaceTexture=new android.graphics.SurfaceTexture(false);
+                var surface=new android.view.Surface(surfaceTexture);
+                AtomicBoolean frame=new AtomicBoolean();
+                var listener=new androidx.media3.common.Player.Listener(){
+                    @Override public void onRenderedFirstFrame(){frame.set(true);}
+                };
+                try{
+                    ui(()->{
+                        deck.low=false;deck.videoHeight=720;
+                        Catalog.streams.put(key,new Catalog.Options(Arrays.asList(wav)));
+                        Catalog.streams.put(Catalog.key(ID,false,true)+"|split720",new Catalog.Options(Arrays.asList(mp4)));
+                        deck.player.setVideoSurface(surface);
+                        deck.player.addListener(listener);
+                        deck.set(tracks,0,0,true,true);return null;
+                    });
+                    until(()->frame.get() && deck.player.getAudioFormat()!=null && deck.player.getVideoFormat()!=null &&
+                        deck.player.isPlaying(),"Sin fotograma de vídeo y sonido simultáneos");
+                    ui(()->{deck.toggleVideo(false);return null;});
+                    until(()->deck.player.isPlaying() && deck.player.getVideoFormat()==null && deck.current().equals(ID),
+                        "No volvió a la pista de audio");
+                    report.putString("video","OK");
+                }finally{
+                    ui(()->{deck.player.pause();deck.player.removeListener(listener);deck.player.clearVideoSurface(surface);return null;});
+                    surface.release();surfaceTexture.release();
+                }
+            }
             AtomicInteger errors=new AtomicInteger();
             ui(()->{
-                deck.low=false;
+                deck.low=false;deck.player.setSkipSilenceEnabled(false);
+                deck.set(new JSONArray().put(new JSONObject().put("id","demo:0")).put(local).put(bad),1,0,false);
+                if(!deck.current().equals(SECOND)||deck.player.getMediaItemCount()!=2)throw new AssertionError("Migración de cola");
+                deck.command("move",new JSONObject().put("i",0).put("to",1));
+                if(!deck.current().equals(SECOND)||deck.player.getCurrentMediaItemIndex()!=1)throw new AssertionError("Cambio de orden");
                 deck.player.addListener(new androidx.media3.common.Player.Listener(){
                     @Override public void onPlayerError(androidx.media3.common.PlaybackException e){errors.incrementAndGet();}
                 });
@@ -74,11 +164,12 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             });
             until(()->deck.recovering,"Falta reintento al saltar");
             ui(()->{deck.command("next",new JSONObject());return null;});
-            until(()->deck.player.isPlaying()&&deck.current().equals("demo:1")&&deck.player.getCurrentPosition()>1200,"Salto interrumpido");
+            until(()->deck.player.isPlaying()&&deck.current().equals(SECOND)&&deck.player.getCurrentPosition()>1200,"Salto interrumpido");
             ui(()->{deck.player.pause();deck.player.clearMediaItems();deck.save(true);return null;});
             if(!app.getSharedPreferences("session",0).edit().putString("queue","[]").commit())
                 throw new AssertionError("Fallo al limpiar la cola de prueba");
-            report.putString("stream","OK: recovery, position, pause and skip");result=Activity.RESULT_OK;
+            report.putString("stream","OK: feed, migration, reorder, recovery, position, pause and skip"+
+                (report.containsKey("chart")?", chart":"")+(report.containsKey("video")?", video + audio":""));result=Activity.RESULT_OK;
         }catch(Throwable failure){report.putString("stream",android.util.Log.getStackTraceString(failure));}
         finally{if(attached)app.unbindService(this);finish(result,report);}
     }

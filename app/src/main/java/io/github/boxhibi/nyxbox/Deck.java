@@ -16,6 +16,9 @@ import androidx.media3.exoplayer.DefaultLoadControl;
 import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy;
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.exoplayer.source.MediaSource;
+import androidx.media3.exoplayer.source.MergingMediaSource;
+import androidx.media3.exoplayer.drm.DrmSessionManagerProvider;
 import androidx.media3.session.*;
 import java.io.IOException;
 import java.util.*;
@@ -42,7 +45,25 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     long sleepAt;
     boolean endTrack;
     volatile boolean low;
-    String video="",error="";
+    String error="";
+    volatile int videoHeight=720;
+    static boolean isVideo(MediaItem item){
+        if(item==null||item.localConfiguration==null)return false;
+        String mode=item.localConfiguration.uri.getHost();
+        return "video".equals(mode)||"mux".equals(mode);
+    }
+    static final class MediaFactory implements MediaSource.Factory {
+        final DefaultMediaSourceFactory base;
+        MediaFactory(DefaultMediaSourceFactory base){this.base=base;}
+        @Override public MediaFactory setDrmSessionManagerProvider(DrmSessionManagerProvider p){base.setDrmSessionManagerProvider(p);return this;}
+        @Override public MediaFactory setLoadErrorHandlingPolicy(LoadErrorHandlingPolicy p){base.setLoadErrorHandlingPolicy(p);return this;}
+        @Override public int[] getSupportedTypes(){return base.getSupportedTypes();}
+        @Override public MediaSource createMediaSource(MediaItem item){
+            if(!isVideo(item)||!"video".equals(item.localConfiguration.uri.getHost()))return base.createMediaSource(item);
+            Uri audio=item.localConfiguration.uri.buildUpon().authority("audio").build();
+            return new MergingMediaSource(true,true,base.createMediaSource(item),base.createMediaSource(item.buildUpon().setUri(audio).build()));
+        }
+    }
     int rev=1;
     int failures,generation;
     boolean recovering;
@@ -114,7 +135,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     @Override public void onCreate(){
         super.onCreate();
         vault=new Vault(this); prefs=getSharedPreferences("session",0);
-        low=prefs.getBoolean("low",false);
+        low=prefs.getBoolean("low",false);videoHeight=prefs.getInt("height",720);
         DefaultHttpDataSource.Factory http=new DefaultHttpDataSource.Factory().setUserAgent(Catalog.UA)
             .setConnectTimeoutMs(6500).setReadTimeoutMs(10000);
         network=new CacheDataSource.Factory().setCache(cache(this)).setUpstreamDataSourceFactory(http)
@@ -122,11 +143,12 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         ResolvingDataSource.Factory sources=new ResolvingDataSource.Factory(new DefaultDataSource.Factory(this,network),spec->{
             if(!"nyx".equals(spec.uri.getScheme())) return spec;
             String id=spec.uri.getQueryParameter("id");
-            boolean visual="video".equals(spec.uri.getHost());
+            boolean split="video".equals(spec.uri.getHost());
+            boolean visual=split||"mux".equals(spec.uri.getHost());
             try {
                 Uri local=visual?null:vault.local(id);
                 if(local!=null) return spec.withUri(local);
-                Catalog.Source s=Catalog.resolve(id,low,visual);
+                Catalog.Source s=Catalog.resolve(id,low,visual,split,low?360:videoHeight);
                 return spec.buildUpon().setUri(Uri.parse(s.url)).setKey(s.key).build();
             } catch(Exception | LinkageError ex){throw new IOException("No se pudo abrir el audio",ex);}
         });
@@ -136,9 +158,10 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         };
         var load=new DefaultLoadControl.Builder().setBufferDurationsMs(12000,40000,700,1600).build();
         player=new ExoPlayer.Builder(this).setLoadControl(load)
-            .setMediaSourceFactory(new DefaultMediaSourceFactory(sources).setLoadErrorHandlingPolicy(policy))
+            .setMediaSourceFactory(new MediaFactory(new DefaultMediaSourceFactory(sources).setLoadErrorHandlingPolicy(policy)))
             .setAudioAttributes(AudioAttributes.DEFAULT,true).setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL).build();
+        player.setSkipSilenceEnabled(prefs.getBoolean("skipSilence",false));
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
         session=new MediaSession.Builder(this,player).setSessionActivity(open).build();
         addSession(session);
@@ -176,10 +199,27 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         return new MediaItem.Builder().setUri(address).setMediaId(id).setTag(song.toString()).setMediaMetadata(meta.build()).build();
     }
     void set(JSONArray list,int idx,long pos,boolean play) throws Exception {
+        set(list,idx,pos,play,false);
+    }
+    void set(JSONArray list,int idx,long pos,boolean play,boolean visual) throws Exception {
         List<MediaItem> tracks=new ArrayList<>();
-        for(int i=0;i<list.length();i++) tracks.add(item(list.getJSONObject(i),false));
+        int adjusted=idx;
+        for(int i=0;i<list.length();i++){
+            JSONObject song=list.getJSONObject(i);
+            if(song.optString("id").startsWith("demo:")){
+                if(i<idx)adjusted--;else if(i==idx)pos=0;
+                continue;
+            }
+            tracks.add(item(song,visual&&i==idx));
+        }
+        idx=adjusted;
+        if(list.length()!=tracks.size()){
+            JSONArray kept=new JSONArray();
+            for(MediaItem m:tracks)kept.put(new JSONObject((String)m.localConfiguration.tag));
+            prefs.edit().putString("queue",kept.toString()).putInt("idx",Math.max(0,idx)).putLong("ms",pos).apply();
+        }
         if(tracks.isEmpty()) return;
-        video=""; error="";cancelRecovery();
+        error="";cancelRecovery();
         player.setMediaItems(tracks,Math.max(0,Math.min(idx,tracks.size()-1)),pos);
         if(play){player.prepare(); player.play();}
     }
@@ -215,7 +255,11 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     JSONObject stats() throws Exception {
         JSONObject o=new JSONObject();
         for(var e:prefs.getAll().entrySet()) if(e.getKey().startsWith("stats-"))
-            o.put(e.getKey().substring(6),new JSONObject((String)e.getValue()));
+        {
+            JSONObject month=new JSONObject((String)e.getValue());
+            for(int i=0;i<3;i++)month.remove("demo:"+i);
+            o.put(e.getKey().substring(6),month);
+        }
         return o;
     }
     JSONObject state(int seen) throws Exception {
@@ -225,9 +269,10 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             .put("play",player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)
             .put("shuffle",player.getShuffleModeEnabled()).put("repeat",player.getRepeatMode())
             .put("speed",player.getPlaybackParameters().speed).put("low",low).put("sleep",endTrack?-1:sleepAt)
-            .put("error",error).put("video",!video.isEmpty() && video.equals(current()));
+            .put("error",error).put("video",isVideo(player.getCurrentMediaItem())).put("height",videoHeight)
+            .put("skipSilence",player.getSkipSilenceEnabled());
         var f=player.getAudioFormat();
-        if(f!=null) o.put("format",current().startsWith("demo:")?"WAV":String.valueOf(f.sampleMimeType).replace("audio/","").toUpperCase(Locale.ROOT))
+        if(f!=null) o.put("format",String.valueOf(f.sampleMimeType).replace("audio/","").toUpperCase(Locale.ROOT))
             .put("rate",f.bitrate).put("hz",f.sampleRate);
         if(seen!=rev)o.put("queue",queue());
         return o;
@@ -262,7 +307,10 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     }
     @Override public void onPlayerError(PlaybackException e){
         String id=current();
-        if(!video.isEmpty() && video.equals(id)){
+        if(isVideo(player.getCurrentMediaItem())){
+            if("video".equals(player.getCurrentMediaItem().localConfiguration.uri.getHost())){
+                try{switchMode("mux");return;}catch(Exception ignored){}
+            }
             try{toggleVideo(false);notifyUi("El vídeo no está disponible. Vuelvo al audio.");return;}catch(Exception ignored){}
         }
         if(id.startsWith("https://") && player.getPlayWhenReady() && failures<2 && !vault.audio(id).isFile()){
@@ -283,13 +331,16 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         player.pause();notifyUi(error);changed();
     }
     void notifyUi(String msg){if(ui!=null)ui.event("toast",msg);}
-    void toggleVideo(boolean yes) throws Exception {
+    void toggleVideo(boolean yes) throws Exception {switchMode(yes?"video":"audio");}
+    void switchMode(String mode) throws Exception {
         int i=player.getCurrentMediaItemIndex();
         if(i<0 || i>=player.getMediaItemCount()) return;
         long pos=player.getCurrentPosition();
-        video=yes?current():"";
-        player.replaceMediaItem(i,item(at(i),yes));
-        player.seekTo(i,pos);player.prepare();player.play();
+        boolean autoplay=player.getPlayWhenReady();
+        MediaItem active=player.getMediaItemAt(i);
+        Uri uri=active.localConfiguration.uri.buildUpon().authority(mode).build();
+        player.replaceMediaItem(i,active.buildUpon().setUri(uri).build());
+        player.seekTo(i,pos);player.prepare();player.setPlayWhenReady(autoplay);
     }
     void play(){
         cancelRecovery();error="";
@@ -300,7 +351,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     void command(String cmd,JSONObject arg) throws Exception {
         int i=player.getCurrentMediaItemIndex(),n=player.getMediaItemCount(),j=arg.optInt("i");
         switch(cmd){
-            case "start" -> set(arg.getJSONArray("queue"),j,0,true);
+            case "start" -> set(arg.getJSONArray("queue"),j,0,true,arg.optBoolean("video"));
             case "toggle" -> {if(player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)player.pause();else play();}
             case "next" -> {if(player.hasNextMediaItem())player.seekToNextMediaItem();else if(n>0)player.seekToDefaultPosition(0);play();}
             case "prev" -> {if(player.getCurrentPosition()>3500 || !player.hasPreviousMediaItem())player.seekTo(0);else player.seekToPreviousMediaItem();play();}
@@ -312,7 +363,16 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             case "clear" -> {if(n>0){player.removeMediaItems(i+1,n);player.removeMediaItems(0,i);}}
             case "shuffle" -> player.setShuffleModeEnabled(!player.getShuffleModeEnabled());
             case "repeat" -> player.setRepeatMode((player.getRepeatMode()+1)%3);
-            case "video" -> toggleVideo(!current().equals(video));
+            case "video" -> toggleVideo(!isVideo(player.getCurrentMediaItem()));
+            case "height" -> {
+                videoHeight=j==360||j==1080?j:720;
+                prefs.edit().putInt("height",videoHeight).apply();
+                if(isVideo(player.getCurrentMediaItem()))toggleVideo(true);
+            }
+            case "silence" -> {
+                player.setSkipSilenceEnabled(!player.getSkipSilenceEnabled());
+                prefs.edit().putBoolean("skipSilence",player.getSkipSilenceEnabled()).apply();
+            }
             case "speed" -> player.setPlaybackSpeed((float)Math.min(2,Math.max(.5,arg.getDouble("value"))));
             case "low" -> {low=!low;scheduleWarm();save(false);}
             case "sleep" -> {

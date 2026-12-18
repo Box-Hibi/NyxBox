@@ -1,20 +1,25 @@
-# Verificación de NyxBox 1.1.0
+# Verificación de NyxBox 1.2.0
 
-La versión de prueba corresponde al identificador `io.github.boxhibi.nyxbox`, código 2, mínimo API 26, destino API 36. Se compiló con JDK 21, SDK 37, Gradle 9.7.1 y Android Gradle Plugin 9.5.3.
+El APK de prueba corresponde a `io.github.boxhibi.nyxbox`, código 3, mínimo API 26 y destino API 36. Se compiló con JDK 21, SDK 37 y Gradle 9.7.1.
 
 ## Resultados
 
 | Comprobación | Resultado |
 | --- | --- |
-| APK | Gradle completó assembleDebug y apksigner verificó la firma v2 de prueba. |
-| Instalación y actualización | Se abrió la nueva interfaz en Android API 37 x86_64 tras instalar una compilación de la 1.1.0 sobre la 1.0.0 y se conservó el perfil. También se comprobó un inicio limpio con la compilación final. |
-| Reproducción | La sesión multimedia pasó a PLAYING con Órbita violeta, avanzó más de veinte segundos y cambió a Marea baja. Se verificó el avance en segundo plano y la pausa mediante KEYCODE_MEDIA_PAUSE. |
-| Error y recuperación | PlaybackCheck alimentó el reproductor real con una ruta local inexistente seguida de un WAV válido. Se recuperó la reproducción en la posición solicitada. Dos pruebas adicionales confirmaron que pausar o saltar de pista durante la espera cancela la recuperación anterior. |
-| Interfaz | Se probaron el perfil y su avatar, cuatro estilos, movimiento reducido, navegación, favoritos, listas, CSV, cola, letras LRC, ecualización, copia y persistencia. Se midió el reproductor en 360 × 740, 412 × 900 y 844 × 390. |
-| Buscar | Con respuestas simuladas se comprobó la caché, la omisión de resultados obsoletos, la conservación de coincidencias locales ante errores y la ausencia de nombres de servicios en los estados normales. |
-| Internet | La búsqueda de Aurora en el emulador agotó la espera. No se confirmó la latencia de un inicio remoto, el acceso a transmisiones en vivo, la precarga por red, el vídeo, las letras remotas ni las descargas. |
+| Paquete | Gradle compiló el APK y la instrumentación por separado. apksigner verificó la firma v2 y el certificado coincide con 1.1.0. El APK mide 6 913 202 bytes. Los recursos de la interfaz son HTML, CSS y dos archivos JavaScript. |
+| Android | Instalación limpia en un emulador API 37 x86_64. Se comprobó la bienvenida, el campo de nombre con el teclado abierto y la opción de reintentar en Inicio. |
+| Actualización | Se reprodujeron las pistas de muestra en 1.1.0. Tras instalar 1.2.0 encima, desaparecieron los archivos de muestra y la cola de demostración quedó vacía. |
+| Catálogo | El lector reconoció pistas y vídeos sin duplicados en un caso controlado. También reconoció álbumes, listas y artistas de una muestra recortada de la respuesta pública de listas de éxitos de julio de 2026 del proyecto [ytmusicapi](https://github.com/sigma67/ytmusicapi). |
+| Cola | Se retiró una entrada heredada, se desplazó la pista seleccionada a otro índice y se comprobó que mantuvo su identificador. La interfaz envió el nuevo índice al arrastrar por el asa. |
+| Vídeo | Con una grabación local de pantalla sin audio y un WAV de prueba por separado, Media3 produjo el primer fotograma y seleccionó las dos pistas. Al volver a audio se conservó el identificador de la canción. |
+| Recuperación | Se simuló una fuente inexistente seguida de un WAV válido. Se comprobó la recuperación desde 2,4 segundos, la cancelación durante una pausa y el cambio a la siguiente pista. |
+| Interfaz | Playwright verificó Inicio, cambio Canción / Vídeo, seis estilos, letras, cola, listas, búsqueda, favoritos, ecualizador, copias, CSV y persistencia. Se comprobó el encaje del reproductor en 360 × 740, 412 × 900 y 844 × 390. |
 
-La comprobación de reproducción se basó en el estado de Media3 y de la sesión de Android. El emulador se ejecutó sin salida de sonido. Queda por comprobar la calidad audible, los efectos, el widget en un lanzador real, las rutas Bluetooth, la compatibilidad con versiones antiguas y el rendimiento en teléfonos físicos.
+## Límites de las pruebas
+
+El emulador devolvió `UnknownHostException` al consultar Inicio y las listas de éxitos. No se pudo resolver la dirección del servicio. Las comprobaciones con datos de prueba y archivos locales dejan pendientes las recomendaciones en vivo, la búsqueda remota, el tiempo hasta escuchar la primera nota, los videoclips por internet, la precarga, las descargas y las letras en línea. La prueba de vídeo utiliza una superficie de Android y verifica los formatos activos. No evalúa la sincronización perceptible de un videoclip real.
+
+Se ejecutó el emulador sin salida de sonido. Quedan por comprobar la calidad audible, los efectos, las rutas Bluetooth, el widget en un lanzador real, las versiones antiguas de Android y el rendimiento en un teléfono físico.
 
 ## Repetir las pruebas
 
@@ -52,7 +57,15 @@ adb shell am instrument -w io.github.boxhibi.nyxbox.test/io.github.boxhibi.nyxbo
 Resultado observado en el emulador
 
 ```text
-OK: recovery, position, pause and skip
+OK: feed, migration, reorder, recovery, position, pause and skip, chart, video + audio
+```
+
+Las dos últimas comprobaciones son opcionales. Se activan cuando la caché privada de la aplicación contiene `test-chart.json` con una respuesta de listas que incluya álbumes, listas y artistas, o `test-video.mp4` con una pista de vídeo sin audio. Los archivos de prueba no se distribuyen en el APK.
+
+Para comprobar la conectividad con el proveedor desde el emulador, ejecuta el siguiente comando. El diagnóstico muestra los tiempos y el número de secciones o la clase de error. No requiere una cuenta.
+
+```sh
+adb shell am instrument -w -e live true io.github.boxhibi.nyxbox.test/io.github.boxhibi.nyxbox.PlaybackCheck
 ```
 
 ## Entorno y firma
@@ -62,5 +75,5 @@ En el entorno de desarrollo original se usó la caché local de dependencias por
 SHA-256 del APK probado
 
 ```text
-760fa5df0a83a52bff06478719e457d1862a9ddc4cf71764ce3fafe504728ac9
+55db4a271d9fbae0efeb3e39eec18e124af38f43c67386def62e30da6dc75e23
 ```
