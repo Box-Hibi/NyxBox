@@ -1,0 +1,29 @@
+apply plugin: 'com.android.application'
+
+android {
+    namespace 'io.github.boxhibi.nyxbox'
+    compileSdk 37
+    defaultConfig {
+        applicationId "io.github.boxhibi.nyxbox"
+        minSdk 26
+        targetSdk 36
+        versionCode 1
+        versionName "1.0.0"
+    }
+    compileOptions {
+        coreLibraryDesugaringEnabled true
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+    packaging.resources.excludes += ["META-INF/DEPENDENCIES", "META-INF/INDEX.LIST"]
+}
+
+dependencies {
+    implementation 'androidx.lifecycle:lifecycle-runtime:2.6.2'
+    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs_nio:2.1.5'
+    implementation 'androidx.media3:media3-exoplayer:1.7.1'
+    implementation 'androidx.media3:media3-exoplayer-hls:1.7.1'
+    implementation 'androidx.media3:media3-session:1.7.1'
+    implementation 'com.github.TeamNewPipe:NewPipeExtractor:v0.27.1'
+}
+
