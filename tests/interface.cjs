@@ -70,7 +70,7 @@ const assert = require('node:assert/strict');
     await call('state',{...base,queue:data.queue});
     await click('player');
     assert.equal(await page.locator('#pos').innerText(),'0:10');
-    assert.equal(await page.locator('#cover.immersive').count(),1);
+    assert.equal(await page.locator('#cover.ripple').count(),1);
     await page.waitForFunction(()=>document.querySelector('#cover img').naturalWidth===1200);
     assert.doesNotMatch(await page.locator('#player').innerText(),/YouTube|OPUS|kbps|Reproduciendo/i);
     await page.evaluate(()=>window.previousCover=document.querySelector('#cover'));
@@ -286,6 +286,43 @@ const assert = require('node:assert/strict');
     assert.equal(shared.data.tracks[0].cover,undefined);
     await call('receivedJson',{text:JSON.stringify(shared.data)});
     assert.equal(await page.inputValue('#name'),'Mi música');
+    await value(()=>{db.motion=false;close();hidePlayer(true);navigate('library');db.lineStyle='solid';apply()});
+    await call('state',{...base,queue:data.queue});
+    await page.evaluate(tracks=>push({name:'Álbum <real>',album:true,tracks}),sample);
+    assert.equal(await page.locator('.albumCaption h1').textContent(),'Álbum <real>');
+    assert.equal(await page.locator('.albumTracks .row').count(),3);
+    assert.equal(await page.locator('.albumTracks [data-do=menu]').count(),3);
+    await click('albumStart');assert.equal((await last())[1].i,0);
+    await click('mix');assert.ok(await value(()=>commandsSent.some(([key])=>key==='shuffle')));
+    await click('row','2','.albumTracks');assert.equal((await last())[1].i,2);
+    await click('menu','1','.albumTracks');assert.equal(await value(()=>modalSong.title),'Lluvia');await click('close');
+    await page.screenshot({path:'album.png'});
+    await value(()=>{db.style='ripple';full()});
+    for(const mode of ['ripple','turntable']){
+      await value(()=>looks());await click('style',mode);await click('close');
+      assert.equal(await page.locator('#cover.'+mode+' svg').count(),1);
+      for(const [width,height] of [[320,568],[390,844],[844,390]]){
+        await page.setViewportSize({width,height});
+        await page.waitForTimeout(150);
+        const bounds=await value(()=>[...document.querySelectorAll('#player .transport button,#player .top button,#player .dock button,#seek')].every(b=>{
+          const r=b.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1
+        }));
+        assert.ok(bounds,mode+' '+width+'x'+height);
+        await page.screenshot({path:mode+'-'+width+'.png'});
+      }
+      for(const cmd of ['prev','toggle','next','shuffle','repeat']){
+        await click(cmd,null,'#player .transport');assert.equal((await last())[0],cmd)
+      }
+      await page.locator('#seek').press('End');
+      assert.equal((await last())[0],'seek');
+    }
+    await page.setViewportSize({width:390,height:844});
+    await click('queue',null,'#player');
+    assert.deepEqual(await page.locator('.queueRows strong').allTextContents(),sample.map(x=>x.title));
+    await page.screenshot({path:'cola.png'});
+    await click('skip','1','.queueRows');assert.deepEqual(await last(),['skip',{i:1}]);
+    await click('remove','2','.queueRows');assert.deepEqual(await last(),['remove',{i:2}]);
+    await click('close');
     assert.deepEqual(errors,[]);
     console.log('OK · gato, portada HD, artistas, descargas, perfil, navegación, cola, favoritos, estilos, letras, listas, búsquedas, sonido, copia, CSV, persistencia y tres tamaños.');
   } finally { await browser.close(); }
