@@ -8,8 +8,8 @@ android {
         testInstrumentationRunner "io.github.boxhibi.nyxbox.PlaybackCheck"
         minSdk 26
         targetSdk 36
-        versionCode 7
-        versionName "1.6.0"
+        versionCode 8
+        versionName "1.7.0"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.jniLibs.srcDir 'local/jni'

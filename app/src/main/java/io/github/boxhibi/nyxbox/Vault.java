@@ -35,9 +35,64 @@ final class Vault {
         JSONArray out=new JSONArray();
         for(Object value:prefs.getAll().values()) try{
             JSONObject t=new JSONObject((String)value);
-            if(t.optString("id").startsWith("content://") || audio(t.getString("id")).isFile()) out.put(t);
+            String id=t.getString("id");
+            if(art(id).isFile())t.put("localCover","art/"+key(id)+".jpg");
+            else t.remove("localCover");
+            if(id.startsWith("content://")||audio(id).isFile())out.put(t);
         }catch(Exception ignored){}
         return out;
+    }
+    // The large image belongs to the download. The widget bitmap has its own cache.
+    void keepCover(JSONObject song){
+        String id=song.optString("id"),raw=song.optString("cover");
+        if(!id.startsWith("https://")||!audio(id).isFile()||art(id).isFile())return;
+        var urls=new LinkedHashSet<String>();
+        if(raw.matches("https://[a-zA-Z0-9.-]+/.*")){
+            String host=Uri.parse(raw).getHost().toLowerCase(Locale.ROOT);
+            if(host.endsWith(".googleusercontent.com")||host.endsWith(".ggpht.com"))
+                urls.add(raw.replaceFirst("=(?:w\\d+(?:-h\\d+)?|s\\d+)(?=-|\\?|$)","=w1200-h1200"));
+            if(host.endsWith(".ytimg.com")){
+                String v=Uri.parse(id).getQueryParameter("v");
+                if(v!=null&&v.matches("[a-zA-Z0-9_-]{11}"))urls.add("https://i.ytimg.com/vi/"+v+"/maxresdefault.jpg");
+            }
+            urls.add(raw);
+        }
+        for(String url:urls){
+            if(Thread.currentThread().isInterrupted())return;
+            File temp=new File(root,key(id)+".jpg.tmp");
+            HttpURLConnection conn=null;
+            try{
+                conn=Catalog.open(url);conn.setConnectTimeout(3500);conn.setReadTimeout(4500);
+                conn.setInstanceFollowRedirects(false);
+                if(conn.getResponseCode()!=200||conn.getContentLengthLong()>8000000)continue;
+                try(InputStream in=conn.getInputStream();OutputStream out=new FileOutputStream(temp)){
+                    byte[] buf=new byte[16384];int n,total=0;
+                    while((n=in.read(buf))!=-1){
+                        if((total+=n)>8000000||Thread.currentThread().isInterrupted())throw new IOException();
+                        out.write(buf,0,n);
+                    }
+                }
+                if(storeCover(id,temp))return;
+            }catch(Exception ignored){}finally{temp.delete();if(conn!=null)conn.disconnect();}
+        }
+    }
+    boolean storeCover(String id,File tmp)throws IOException{
+        BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;
+        BitmapFactory.decodeFile(tmp.getPath(),opt);
+        int side=Math.max(opt.outWidth,opt.outHeight);
+        if(side<180||side>16000||Math.min(opt.outWidth,opt.outHeight)<80)return false;
+        opt.inJustDecodeBounds=false;opt.inSampleSize=1;
+        while(side/opt.inSampleSize>1800)opt.inSampleSize*=2;
+        Bitmap pic=BitmapFactory.decodeFile(tmp.getPath(),opt);
+        if(pic==null)return false;
+        try{
+            if(opt.inSampleSize!=1||!"image/jpeg".equals(opt.outMimeType)){
+                try(var out=new FileOutputStream(tmp)){if(!pic.compress(Bitmap.CompressFormat.JPEG,95,out))return false;}
+            }
+            if(!audio(id).isFile())return false;
+            Files.move(tmp.toPath(),art(id).toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            return true;
+        }finally{pic.recycle();}
     }
     void forget(String id){
         prefs.edit().remove(id).apply();

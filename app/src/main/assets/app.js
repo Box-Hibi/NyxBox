@@ -939,7 +939,7 @@ function sound(){
 }
 function playback(){
  show('playback','Reproducción',section('Velocidad')+`<div class="buttons">${[.75,1,1.25,1.5,2].map(v=>choice('speed',v+'×',v,state.speed===v)).join('')}</div>`+
- section('Audio')+action('low','headphones','Calidad de audio','',state.low?'Ahorro de datos':'Máxima disponible')+action('silence','eq','Omitir silencios','',state.skipSilence?'Activado':'Desactivado')+
+ section('Calidad de audio')+'<div class="choices">'+choice('quality','Automática','auto',!state.low&&state.automatic!==false)+choice('quality','Máxima','high',!state.low&&state.automatic===false)+choice('quality','Ahorro','low',!!state.low)+'</div><p class="sub">Se aplica al abrir una pista. Automática reduce la calidad si la conexión es lenta o se atasca.</p>'+action('mobileWarm','headphones','Precarga con datos móviles','',state.low?'Suspendida en modo ahorro':state.mobileWarm?'Activada · hasta 96 KB de audio por pista':'Desactivada')+action('silence','eq','Omitir silencios','',state.skipSilence?'Activado':'Desactivado')+
  section('Resolución de vídeo')+`<div class="choices">${[360,720,1080].map(h=>choice('height',h+'p',h,(state.height||720)===h)).join('')}</div><p class="sub">Se usa la resolución disponible más cercana. El ahorro de datos da prioridad a 360p.</p>`+action('sleep','moon','Temporizador')+action('output','tune','Ajustes de sonido de Android'));
 }
 function timer(){
@@ -1356,7 +1356,7 @@ function switchPoster(t){
 }
 let preload=[];
 function warmCovers(){
- if(!foreground||document.hidden||!queue.length||navigator.connection?.saveData)return;
+ if(!foreground||document.hidden||!queue.length||state.low||navigator.connection?.saveData||(!state.mobileWarm&&navigator.connection?.type==='cellular'))return;
  preload=[1,2].map(n=>queue[state.idx+n]?.cover).filter(src=>src&&/^https:\/\/|^art\//.test(src)).map(src=>{const im=new Image();im.fetchPriority='low';im.src=src;return im})
 }
 let foreground=true;
@@ -1472,7 +1472,8 @@ const commands={
  speed(v){state.speed=+v;send('speed',{value:+v});playback()},
  silence(){state.skipSilence=!state.skipSilence;send('silence');playback()},
  height(v){state.height=+v;send('height',{i:+v});playback()},
- low(){state.low=!state.low;send('low');playback();toast('Se aplicará al cargar otra canción')},
+ quality(mode){state.low=mode==='low';state.automatic=mode==='auto';send('quality',{mode});playback()},
+ mobileWarm(){if(state.low)return toast('Cambia la calidad para permitir la precarga');state.mobileWarm=!state.mobileWarm;send('mobileWarm');playback()},
  setSleep(v){send('sleep',{i:+v});close();toast(+v?'Temporizador activado':'Temporizador desactivado')},
  stats(){send('stats');statistics()},period:statistics,
  about(){show('about','NyxBox 1.6.0','<p class="sub">Reproductor independiente para Android. Las recomendaciones de Inicio provienen del catálogo público de YouTube Music para Ecuador. Usa AndroidX Media3, NewPipe Extractor y LRCLIB. La disponibilidad del catálogo depende de cada servicio.</p>'+action('repo','link','Código y créditos en GitHub'))},
