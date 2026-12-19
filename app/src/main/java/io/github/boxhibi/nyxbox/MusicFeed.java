@@ -102,10 +102,7 @@ final class MusicFeed {
         return songs;
     }
     static String words(JSONObject t)throws Exception{
-        String id=t.optString("id"),title=t.optString("title"),artist=t.optString("artist");
-        String found="";
-        try{found=Catalog.lyrics(title,artist,t.optLong("duration"));}catch(Exception ignored){}
-        if(!found.isEmpty())return found;
+        String id=t.optString("id");
         if(!Catalog.supported(id))return "";
         String video=android.net.Uri.parse(id).getQueryParameter("v");
         if(video==null||!video.matches("[a-zA-Z0-9_-]{11}"))return "";

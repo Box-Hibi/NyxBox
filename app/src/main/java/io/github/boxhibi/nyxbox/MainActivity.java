@@ -280,7 +280,17 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             }else deck.bubble.enable(a.optBoolean("on"));
                         }
                         case "verseData" -> deck.verses.accept(a);
-                        case "listenHibi" -> {deck.radio.silence();hibi.finish();mic.listen(a.optBoolean("system"));}
+                        case "micModel" -> {
+                            String lang="en".equals(a.optString("djLang"))?"en":"es";
+                            boolean download=a.optBoolean("install");
+                            io.execute(()->{
+                                try{
+                                    if(download)LocalDictation.install(getApplicationContext(),lang);
+                                    event("micModel",lang+(LocalDictation.ready(this,lang)?"-ready":"-missing"));
+                                }catch(Exception|LinkageError ex){event("micModel",lang+"-error");}
+                            });
+                        }
+                        case "listenHibi" -> {deck.radio.silence();hibi.finish();mic.listen(a.optBoolean("system"),a.optString("djLang"),a.optBoolean("androidVoice"));}
                         case "hibi" -> {mic.cancel();hibi.request(a);}
                         case "leaveHibi" -> {mic.cancel();hibi.finish();}
                         case "hibiSettings" -> deck.radio.configure(a);
@@ -319,7 +329,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             .putExtra(Intent.EXTRA_TEXT,a.getString("text")),"Compartir"));
                         case "open" -> {
                             String url=a.getString("url");
-                            if(Catalog.supported(url) || url.startsWith("https://github.com/Box-Hibi/NyxBox") ||
+                            if(Catalog.supported(url) || url.matches("https://unison\\.betterlyrics\\.org/(song|curator)/[a-zA-Z0-9_%-]{1,160}") || url.startsWith("https://github.com/Box-Hibi/NyxBox") ||
                                 url.startsWith("https://vimeo.com/search?") || url.startsWith("https://www.dailymotion.com/search/") || url.startsWith("https://open.spotify.com/search/") || url.startsWith("https://music.apple.com/"))
                                 startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
                         }
@@ -374,7 +384,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     case "artistMeta" -> Catalog.artistMeta(a.getString("id"));
                     case "collection" -> a.optBoolean("artist")?MusicFeed.artistPage(a):a.has("browse")?MusicFeed.collection(a.getString("browse")):
                         Catalog.collection(a.getString("id"),a.optBoolean("artist"));
-                    default -> MusicFeed.words(a);
+                    default -> LyricSearch.find(a);
                 };
                 res.put("data",data);
             }catch(Exception | LinkageError e){try{res.put("error",true);}catch(Exception ignored){}}

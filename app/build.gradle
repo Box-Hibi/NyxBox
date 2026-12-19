@@ -10,14 +10,15 @@ android {
         targetSdk 36
         def preview = project.hasProperty('nyxPreview')
         def hibiTrial = preview && project.hasProperty('nyxHibiTrial')
-        manifestPlaceholders = [nyxLabel: hibiTrial ? 'NyxBox Pulso' : preview ? 'NyxBox Prueba' : 'NyxBox']
-        if (preview) applicationIdSuffix = hibiTrial ? '.preview.pulso' : '.preview'
-        versionCode 11
-        versionName "1.9.0"
+        def parallelRadio = hibiTrial && project.hasProperty('nyxParallel')
+        manifestPlaceholders = [nyxLabel: parallelRadio ? 'NyxBox Radio' : hibiTrial ? 'NyxBox Pulso' : preview ? 'NyxBox Prueba' : 'NyxBox']
+        if (preview) applicationIdSuffix = parallelRadio ? '.preview.pulsoradio' : hibiTrial ? '.preview.pulso' : '.preview'
+        versionCode 12
+        versionName "1.9.1"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.jniLibs.srcDir 'local/jni'
-    androidResources.noCompress += ['onnx','cact','bin']
+    androidResources.noCompress += ['onnx','cact','bin','wav']
     compileOptions {
         coreLibraryDesugaringEnabled true
         sourceCompatibility JavaVersion.VERSION_17
@@ -28,6 +29,8 @@ android {
 }
 
 dependencies {
+    implementation 'net.java.dev.jna:jna:5.18.1@aar'
+    implementation 'com.alphacephei:vosk-android:0.3.75@aar'
     implementation files('local/ort.aar')
     implementation 'org.jsoup:jsoup:1.18.3'
     implementation 'androidx.annotation:annotation:1.9.1'

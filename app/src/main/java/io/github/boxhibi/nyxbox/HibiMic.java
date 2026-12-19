@@ -19,13 +19,18 @@ final class HibiMic {
     private boolean local(){
         return Build.VERSION.SDK_INT>=31&&SpeechRecognizer.isOnDeviceRecognitionAvailable(host);
     }
-    void listen(boolean useSystem){
+    private String lang="es";
+    private LocalDictation capture;
+    private boolean custom;
+    void listen(boolean useSystem,String language,boolean androidVoice){
         if(!host.visible||host.deck==null||permissionPending)return;
-        if(recognizer!=null){end("Micrófono apagado");return;}
+        if(recognizer!=null||capture!=null){end("Micrófono apagado");return;}
         host.hibi.finish();
         system=useSystem;
+        lang="en".equals(language)?"en":"es";
+        custom=!system&&!androidVoice&&LocalDictation.ready(host,lang);
         try{
-            if(!system&&!local()){unavailable();return;}
+            if(!custom&&!system&&!local()){unavailable();return;}
             if(system&&!SpeechRecognizer.isRecognitionAvailable(host)){
                 end("No hay servicio de voz. Puedes escribir tu petición.");return;
             }
@@ -45,18 +50,24 @@ final class HibiMic {
     void resume(){
         if(waitingForResume){waitingForResume=false;start();}
     }
-    void pause(){if(recognizer!=null)end("Micrófono apagado");}
+    void pause(){if(recognizer!=null||capture!=null)end("Micrófono apagado");}
     void cancel(){
         waitingForResume=permissionPending=false;
-        if(recognizer!=null)end("Micrófono apagado");
+        if(recognizer!=null||capture!=null)end("Micrófono apagado");
     }
     private void unavailable(){
-        end("Falta el reconocimiento local en español. Instala el idioma en Android o escribe tu petición.");
+        end("Falta el reconocimiento local para este idioma. Instala el idioma en Android o escribe tu petición.");
         host.event("hibiSystem",true);
     }
     private void end(String message){
         host.main.removeCallbacks(timeout);
         SpeechRecognizer old=recognizer;recognizer=null;
+        if(capture!=null){
+            capture.cancelled=true;capture=null;
+            host.hibi.restoreVolume();
+            if(host.deck!=null)host.deck.radio.quiet(false);
+            if(host.visible)LocalDictation.tone(host,"close");
+        }
         if(old!=null){
             try{old.cancel();}catch(RuntimeException ignored){}
             try{old.destroy();}catch(RuntimeException ignored){}
@@ -69,14 +80,39 @@ final class HibiMic {
     private void start(){
         if(!host.visible||host.deck==null)return;
         try{
-            if(!system&&!local()){unavailable();return;}
+            if(!custom&&!system&&!local()){unavailable();return;}
+            if(custom){
+                var job=new LocalDictation();capture=job;
+                host.deck.radio.quiet(true);
+                host.hibi.lowerVolume(.05f);
+                host.event("hibiListening",true);
+                host.hibi.status("en".equals(lang)?"Opening microphone…":"Abriendo el micrófono…");
+                host.main.postDelayed(timeout,18000);
+                String language=lang;
+                host.io.execute(()->{
+                    String words;
+                    try{
+                        words=job.listen(host,language,()->host.main.post(()->{
+                            if(capture!=job||!host.visible)return;
+                            LocalDictation.tone(host,"open");host.hibi.status("en".equals(language)?"Listening…":"Te escucho…");
+                        }));
+                    }catch(Exception|LinkageError error){words="";}
+                    String result=words;
+                    host.main.post(()->{
+                        if(capture!=job||!host.visible)return;
+                        end(result.isEmpty()?("en".equals(language)?"Try again or type a request.":"Vuelve a intentarlo o escribe tu pedido."):"");
+                        if(!result.isEmpty())host.event("hibiHeard",result);
+                    });
+                });
+                return;
+            }
             final SpeechRecognizer session=system?SpeechRecognizer.createSpeechRecognizer(host):
                 SpeechRecognizer.createOnDeviceSpeechRecognizer(host);
             recognizer=session;
             Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
             intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
             Locale locale=Locale.getDefault();
-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,"es".equals(locale.getLanguage())?locale.toLanguageTag():"es-ES");
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,lang.equals(locale.getLanguage())?locale.toLanguageTag():"en".equals(lang)?"en-US":"es-ES");
             intent.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);
             intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS,true);
             intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS,1);

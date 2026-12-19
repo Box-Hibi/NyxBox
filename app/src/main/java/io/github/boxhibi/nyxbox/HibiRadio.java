@@ -13,6 +13,7 @@ import org.json.*;
 /** One radio per playback service. No Activity, microphone or WebView is retained. */
 final class HibiRadio implements Player.Listener {
     final Deck deck;
+    private final ExecutorService prepare=Executors.newSingleThreadExecutor();
     private final ExecutorService engine=Executors.newSingleThreadExecutor();
     private final ExecutorService discovery=Executors.newSingleThreadExecutor();
     private final ArrayDeque<JSONObject> pool=new ArrayDeque<>();
@@ -35,7 +36,7 @@ final class HibiRadio implements Player.Listener {
     }
     void configure(JSONObject settings){
         if(!active)return;
-        try{for(String key:new String[]{"speaker","mood","breaks"})if(settings.has(key))prefs.put(key,settings.get(key));}
+        try{for(String key:new String[]{"speaker","mood","breaks","djLang"})if(settings.has(key))prefs.put(key,settings.get(key));}
         catch(Exception ignored){}
         if(!prefs.optBoolean("breaks",true))deck.main.removeCallbacks(middle);
         else scheduleMiddle();
@@ -43,7 +44,8 @@ final class HibiRadio implements Player.Listener {
     void begin(JSONObject args,JSONObject pick,boolean request)throws Exception{
         stop();
         prefs=new JSONObject();
-        for(String key:new String[]{"name","speaker","mood","breaks","online","provider","reason"})if(args.has(key))prefs.put(key,args.get(key));
+        for(String key:new String[]{"name","speaker","mood","breaks","djLang","online","provider","reason"})if(args.has(key))prefs.put(key,args.get(key));
+        prefs.put("mood","up").put("speaker","pulso");
         first=true;explicit=request;played=0;
         turn=deck.getSharedPreferences("hibi",0).getInt("radioTurn",0);
         JSONArray cues=args.optJSONArray("cues");
@@ -128,13 +130,13 @@ final class HibiRadio implements Player.Listener {
                 if(own(i))p.removeMediaItem(i);
             }
         }
-        prefs=null;pool.clear();context.clear();seen.clear();keys.clear();inserted.clear();waiting=false;emit();
+        ready=null;prefs=null;pool.clear();context.clear();seen.clear();keys.clear();inserted.clear();waiting=false;emit();
     }
     private boolean own(int i){
         return i>=0&&i<player().getMediaItemCount()&&inserted.contains(player().getMediaItemAt(i));
     }
     private final Set<MediaItem> inserted=Collections.newSetFromMap(new IdentityHashMap<>());
-    void release(){stop();engine.shutdownNow();discovery.shutdownNow();}
+    void release(){stop();prepare.shutdownNow();engine.shutdownNow();discovery.shutdownNow();}
     private void enter(){
         if(!active)return;
         cut();played++;interlude=false;
@@ -147,11 +149,12 @@ final class HibiRadio implements Player.Listener {
     @Override public void onMediaItemTransition(MediaItem item,int reason){
         if(!active)return;
         if(item==null||reason==Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED){stop();return;}
+        if(reason==Player.MEDIA_ITEM_TRANSITION_REASON_REPEAT){cut();scheduleMiddle();return;}
         if(!own(player().getCurrentMediaItemIndex())){stop();return;}
         enter();
     }
     @Override public void onPositionDiscontinuity(Player.PositionInfo from,Player.PositionInfo to,int reason){
-        if(reason==Player.DISCONTINUITY_REASON_SEEK&&from.mediaItemIndex==to.mediaItemIndex){cut();waiting=false;}
+        if(reason==Player.DISCONTINUITY_REASON_SEEK&&from.mediaItemIndex==to.mediaItemIndex){cut();waiting=false;scheduleMiddle();}
     }
     @Override public void onIsPlayingChanged(boolean on){
         if(!active)return;
@@ -169,11 +172,62 @@ final class HibiRadio implements Player.Listener {
             String mood=prefs.optString("mood","natural");
             HibiVoice line=first?HibiVoice.introduce(prefs.optString("name"),mood,explicit?"request":cue.optString("reason",prefs.optString("reason")),Calendar.getInstance().get(Calendar.HOUR_OF_DAY),turn,title,by,cue.optString("previous"),!explicit):
                 HibiVoice.onAir(title,by,mood,turn,false);
+            String group=first?(explicit?"request":"start"):"next";
             first=false;
-            talk(line,false);scheduleMiddle();
+            talk(line,false,group);scheduleMiddle();
         }catch(Exception ignored){}
     }
+    private HibiClips ready;
+    private String preparedId="";
+    private final Runnable warm=this::warmNext;
+    private void warmNext(){
+        Player p=player();
+        if(!active||quiet||!p.isPlaying()||!"es".equals(prefs.optString("djLang","es"))||played%3!=1)return;
+        int next=p.getNextMediaItemIndex();
+        if(!own(next)||p.getDuration()-p.getCurrentPosition()<25000)return;
+        try{
+            JSONObject song=deck.at(next);
+            String id=p.getMediaItemAt(next).mediaId;
+            if(id.equals(preparedId))return;
+            preparedId=id;ready=null;
+            int stamp=block;
+            HibiVoice line=HibiVoice.onAir(song.optString("title"),song.optString("artist"),"up",turn,false);
+            prepare.execute(()->{
+                android.os.Process.setThreadPriority(android.os.Process.THREAD_PRIORITY_BACKGROUND);
+                try{
+                    File file=Dora.synthesize(deck,line,"pulso");
+                    deck.main.post(()->{
+                        if(active&&stamp==block&&id.equals(preparedId))ready=new HibiClips(file,line.caption);
+                    });
+                }catch(Exception|LinkageError ignored){}
+            });
+        }catch(Exception ignored){}
+    }
+    // Fade down on the real playback clock. Seeking, pausing or cancelling restores the user's level.
+    private boolean fading;
+    private float original;
+    private final Runnable blend=this::mix;
+    private void resetBlend(){
+        deck.main.removeCallbacks(blend);
+        if(fading){player().setVolume(original);fading=false;}
+    }
+    private void mix(){
+        Player p=player();
+        if(!active||quiet||!p.isPlaying()||video()||p.getDuration()<=0||!own(p.getNextMediaItemIndex())){resetBlend();return;}
+        long left=(long)((p.getDuration()-p.getCurrentPosition())/Math.max(.3f,p.getPlaybackParameters().speed));
+        if(left>1400){resetBlend();deck.main.postDelayed(blend,left-1400);return;}
+        if(!ducked&&left>0){
+            if(!fading){original=p.getVolume();fading=true;}
+            p.setVolume(original*(.10f+.90f*(float)Math.sin(Math.PI*left/2800.)));
+        }
+        if(left>0)deck.main.postDelayed(blend,50);
+    }
     private void scheduleMiddle(){
+        deck.main.removeCallbacks(warm);resetBlend();
+        if(active&&!quiet&&player().isPlaying()){
+            deck.main.postDelayed(warm,9000);
+            mix();
+        }
         deck.main.removeCallbacks(middle);
         if(!active||quiet||played%3!=2||interlude||!prefs.optBoolean("breaks",true)||!player().isPlaying())return;
         long length=player().getDuration();
@@ -189,7 +243,7 @@ final class HibiRadio implements Player.Listener {
         interlude=true;
         try{
             JSONObject song=deck.at(player().getCurrentMediaItemIndex());
-            talk(HibiVoice.onAir(song.optString("title"),song.optString("artist"),prefs.optString("mood"),turn,true),true);
+            talk(HibiVoice.onAir(song.optString("title"),song.optString("artist"),prefs.optString("mood"),turn,true),true,"mid");
         }catch(Exception ignored){}
     }
     private boolean video(){return deck.videoOpen();}
@@ -198,6 +252,7 @@ final class HibiRadio implements Player.Listener {
         if(value)cut();else if(active)scheduleMiddle();
     }
     private void cut(){
+        deck.main.removeCallbacks(warm);resetBlend();
         deck.main.removeCallbacks(middle);silence();
     }
     void silence(){
@@ -211,20 +266,29 @@ final class HibiRadio implements Player.Listener {
         return ticket==generation&&active&&!quiet&&player().isPlaying()&&!deck.videoOpen()&&
             (midway?player().getDuration()-player().getCurrentPosition()>22000:player().getCurrentPosition()<13500);
     }
-    private void talk(HibiVoice line,boolean midway){
+    private void talk(HibiVoice line,boolean midway,String group){
         silence();
         int ticket=generation;
         turn=(turn+1)%120;deck.getSharedPreferences("hibi",0).edit().putInt("radioTurn",turn).apply();
-        String speaker=prefs.optString("speaker","pulso");
+        String lang=prefs.optString("djLang","es");
+        HibiClips prepared=group.equals("next")&&"es".equals(lang)&&ready!=null&&ready.file.isFile()&&
+            player().getCurrentMediaItem()!=null&&player().getCurrentMediaItem().mediaId.equals(preparedId)?ready:null;
+        if(!midway){ready=null;preparedId="";}
         work=engine.submit(()->{
             try{
-                File file=Dora.synthesize(deck,line,speaker);
+                HibiClips clip=prepared;
+                if(clip==null)try{clip=HibiClips.take(deck,lang,group);}
+                catch(Exception missing){
+                    if("en".equals(lang))return;
+                    clip=new HibiClips(Dora.synthesize(deck,line,"pulso"),line.caption);
+                }
+                HibiClips chosen=clip;
                 deck.main.post(()->{
                     if(!canSpeak(ticket,midway))return;
                     try{
                         MediaPlayer out=new MediaPlayer();voice=out;
                         out.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
-                        out.setDataSource(file.getAbsolutePath());
+                        chosen.attach(deck,out);
                         out.setOnErrorListener((v,w,e)->{if(ticket==generation)silence();return true;});
                         out.setOnCompletionListener(v->{if(ticket==generation)silence();});
                         out.setOnPreparedListener(v->{
@@ -238,7 +302,7 @@ final class HibiRadio implements Player.Listener {
                                 deck.main.postDelayed(()->{
                                     if(ticket!=generation)return;
                                     if(!canSpeak(ticket,midway)){silence();return;}
-                                    try{v.start();caption=line.caption;emit();}
+                                    try{v.start();caption=chosen.caption;emit();}
                                     catch(RuntimeException failed){silence();}
                                 },175);
                                 ramp(ticket,.19f,1,Math.max(300,duration-220),380);

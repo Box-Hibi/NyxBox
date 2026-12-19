@@ -8,7 +8,7 @@ import java.util.regex.*;
 final class HibiWords {
     private static final Pattern PREFIX=Pattern.compile(
         "^(?:(?:por favor|oye|(?:dj )?hibi|quiero que|puedes|podrias) +)*"+
-        "(?:busca(?:me|r|s)?|ponme a sonar|pon(?:me|er)?|reproduc(?:e|eme|ir)|reproduzcas|toca(?:me)?|quiero (?:escuchar|oir)) +"+
+        "(?:play music by|play songs by|play something by|play|find|search for|busca(?:me|r|s)?|ponme a sonar|pon(?:me|er)?|reproduc(?:e|eme|ir)|reproduzcas|toca(?:me)?|quiero (?:escuchar|oir)) +"+
         "(?:(?:la |una )?(?:cancion|musica|pista|rola|tema)(?: que se llama| llamada)? +)?");
     private static final Pattern END=Pattern.compile(
         "(?: +(?:y +)?(?:reproduc(?:e|ela|elo|ir|irla|irlo)|ponla|ponlo|hazla sonar|dale play|por favor|ahora mismo))+$");
@@ -17,7 +17,7 @@ final class HibiWords {
             .replaceAll("\\p{M}+","").replaceAll("[^a-z0-9]+"," ").trim();
     }
     static boolean negative(String q){
-        return clean(q).matches("^(?:(?:oye|dj|hibi|por favor) )*(?:no|nunca|cancelar?|detente)(?: .*|$)");
+        return clean(q).matches("^(?:(?:oye|dj|hibi|por favor) )*(?:do not|don t|cancel|no|nunca|cancelar?|detente)(?: .*|$)");
     }
     static String track(String query){
         String q=clean(query);
@@ -28,11 +28,12 @@ final class HibiWords {
     }
     static String shortcut(String query){
         String q=clean(query).replaceFirst("^(?:(?:oye|dj|hibi|por favor) +)*","").replaceFirst(" por favor$","");
-        if(q.matches("(?:pausa|pausala|pausar|para la musica|pausa la musica)"))return "pause_music";
-        if(q.matches("(?:continua|continuar|reanuda|reproduce|dale play|play|sigue|reanuda la musica)"))return "resume_music";
-        if(q.matches("(?:(?:pasa a |pon |reproduce )?(?:la )?siguiente(?: cancion)?|salta|saltala)"))return "next_song";
+        if(q.matches("(?:pause|pause music|pause the music|pausa|pausala|pausar|para la musica|pausa la musica)"))return "pause_music";
+        if(q.matches("(?:resume|resume music|continue|continua|continuar|reanuda|reproduce|dale play|play|sigue|reanuda la musica)"))return "resume_music";
+        if(q.matches("(?:(?:pasa a |pon |reproduce )?(?:la )?siguiente(?: cancion)?|skip|next|next song|skip this song|salta|saltala)"))return "next_song";
+        if(q.matches("previous|previous song|go back"))return "previous_song";
         if(q.matches("(?:vuelve a |pon |reproduce )?(?:la )?anterior(?: cancion)?"))return "previous_song";
-        if(q.matches("(?:cambia (?:de )?(?:ambiente|musica|ritmo)|otra mezcla|recomiendame|pon(?:me)? (?:algo|musica|otra|algo nuevo|algo para mi)|sorprendeme)"))return "recommend_song";
+        if(q.matches("(?:surprise me|play music|new mix|play something|cambia (?:de )?(?:ambiente|musica|ritmo)|otra mezcla|recomiendame|pon(?:me)? (?:algo|musica|otra|algo nuevo|algo para mi)|sorprendeme)"))return "recommend_song";
         return "";
     }
     // Preserve a literal request before routing open-ended commands to the model.
@@ -65,7 +66,7 @@ final class HibiWords {
         };
     }
     static boolean artistRequest(String raw){
-        return clean(raw).matches(".*\\b(?:una|algo|musica|canciones|cancion|tema|temas|lo mejor|lo nuevo) de .+")
+        return clean(raw).matches("play (?:music|songs|something) by .+")||clean(raw).matches(".*\\b(?:una|algo|musica|canciones|cancion|tema|temas|lo mejor|lo nuevo) de .+")
             ||clean(raw).matches(".*\\b(?:pon|ponme|escuchar|reproduce) a .+");
     }
     static boolean artistIs(String raw,String artist){

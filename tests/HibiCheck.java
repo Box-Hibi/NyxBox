@@ -67,6 +67,10 @@ public final class HibiCheck {
                     assert spot.ipa.length()<240&&spot.ipa.length()>4;
                     assert !spot.caption.contains("  ")&&!spot.caption.contains("ˈ");
                 }
+        assert HibiWords.literal("Play music by Bad Bunny").equals("bad bunny");
+        assert HibiWords.artistRequest("Play music by Bad Bunny");
+        assert HibiWords.shortcut("Next song").equals("next_song");
+        assert HibiWords.negative("Don't play this");
         System.out.println("OK DJ Hibi: phrases, Spanish, spoken requests, matching, transport and negation");
     }
 }

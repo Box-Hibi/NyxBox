@@ -322,8 +322,14 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                     ||Hibi.choices("bad bunny",true,"",new JSONArray().put(artistPool.get(0))).length()!=0)
                 throw new AssertionError("Se sustituyó al artista solicitado");
             // Prime just the WAV cache so the test measures the real player and volume, not emulator speed.
-            Dora.synthesize(app,HibiVoice.introduce("","natural","request",10,0,"Prueba","","",false),"pulso");
-            Dora.synthesize(app,HibiVoice.onAir("Segunda","","natural",1,false),"pulso");
+            String lrc=LyricSearch.ttml("<tt><body><p begin='00:01.50'><span begin='1.5s' end='2s'>Hola</span> <span begin='2.1s'>mundo</span></p></body></tt>",5);
+            if(!lrc.contains("[00:01.500]")||!lrc.contains("<00:02.100>mundo"))throw new AssertionError("TTML "+lrc);
+            for(String lang:new String[]{"es","en"})for(String group:new String[]{"start","request","next","mid"}){
+                var spot=HibiClips.take(app,lang,group);
+                var sample=new android.media.MediaPlayer();
+                try{spot.attach(app,sample);sample.prepare();if(sample.getDuration()<400||spot.caption.isEmpty())throw new AssertionError("Audio");}
+                finally{sample.release();}
+            }
             ui(()->{
                 app.getSharedPreferences("hibi",0).edit().putInt("radioTurn",0).apply();
                 deck.player.pause();deck.player.clearMediaItems();

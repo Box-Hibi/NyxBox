@@ -260,22 +260,28 @@ final class Catalog extends Downloader {
     }
     static String lyrics(String title,String artist,long duration) throws Exception {
         String args="track_name="+Uri.encode(title)+"&artist_name="+Uri.encode(artist);
-        for(int k=0;k<2;k++){
+        String plain="";
+        for(int k=0;k<2&&!Thread.currentThread().isInterrupted();k++){
             HttpURLConnection c=open("https://lrclib.net/api/"+(k==0?"get?":"search?")+args+(k==0 && duration>0?"&duration="+duration:""));
-            c.setRequestProperty("User-Agent","NyxBox/1.2 (https://github.com/Box-Hibi/NyxBox)");
+            c.setConnectTimeout(2200);c.setReadTimeout(2800);
+            c.setRequestProperty("User-Agent","NyxBox/1.9.1 (https://github.com/Box-Hibi/NyxBox)");
             try{
                 if(c.getResponseCode()!=200) continue;
                 String body=text(c.getInputStream(),3000000);
                 JSONArray arr=k==0?new JSONArray().put(new JSONObject(body)):new JSONArray(body);
-                String plain="";
+                String best="";long distance=Long.MAX_VALUE;
                 for(int i=0;i<arr.length();i++){
                     JSONObject o=arr.getJSONObject(i);
-                    if(!o.isNull("syncedLyrics") && !o.optString("syncedLyrics").isEmpty()) return o.getString("syncedLyrics");
-                    if(plain.isEmpty() && !o.isNull("plainLyrics")) plain=o.optString("plainLyrics");
+                    if(!LyricSearch.same(title,o.optString("trackName"))||!LyricSearch.same(artist,o.optString("artistName")))continue;
+                    long gap=duration>0?Math.abs(duration-o.optLong("duration",-1)):0;
+                    if(gap<=4&&gap<distance&&!o.isNull("syncedLyrics")&&!o.optString("syncedLyrics").trim().isEmpty()){
+                        best=o.getString("syncedLyrics");distance=gap;
+                    }
+                    if(plain.isEmpty()&&!o.isNull("plainLyrics"))plain=o.optString("plainLyrics");
                 }
-                if(!plain.isEmpty()) return plain;
+                if(!best.isEmpty())return best;
             } finally{c.disconnect();}
         }
-        return "";
+        return plain;
     }
 }

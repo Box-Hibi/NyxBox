@@ -315,22 +315,25 @@ final class Hibi {
         },preview?20000:10000);
         engine.execute(()->{
             if(ticket!=generation)return;
-            File generated=null;
-            try{generated=Dora.synthesize(host,line,speaker);}catch(Exception|LinkageError e){android.util.Log.w("NyxBox","Voz no disponible",e);}
-            File file=generated;
+            HibiClips generated=null;
+            try{generated=HibiClips.take(host,args.optString("djLang","es"),preview?"next":"start");}
+            catch(Exception missing){
+                if(!"en".equals(args.optString("djLang")))try{generated=new HibiClips(Dora.synthesize(host,line,"pulso"),line.caption);}catch(Exception|LinkageError ignored){}
+            }
+            HibiClips file=generated;
             host.main.post(()->{
                 if(!valid(ticket))return;
                 if(file==null){silent.run();return;}
                 try{
                     voice=new MediaPlayer();
                     voice.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
-                    voice.setDataSource(file.getAbsolutePath());
+                    file.attach(host,voice);
                     voice.setOnCompletionListener(p->play.run());
                     voice.setOnErrorListener((p,a,b)->{silent.run();return true;});
                     voice.setOnPreparedListener(p->{
                         if(!valid(ticket))return;
                         try{
-                            status(line.caption);
+                            status(file.caption);
                             if(welcome&&!preview)lastWelcome=SystemClock.elapsedRealtime();
                             int duration=p.getDuration();
                             lowerVolume(.78f);
