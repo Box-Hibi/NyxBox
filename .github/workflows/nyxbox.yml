@@ -14,24 +14,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - uses: actions/download-artifact@v8
-        continue-on-error: true
-        with:
-          name: NyxBox-1.9.0-prueba.apk
-          github-token: ${{ github.token }}
-          run-id: 50516995126
-          path: /tmp/pulso-prev
-      - name: Inspect previous public signing certificate
-        run: |
-          apk=$(find /tmp/pulso-prev -name '*.apk' | head -1)
-          if [ -n "$apk" ]; then "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs "$apk" | grep SHA-256; fi
-        continue-on-error: true
-      - name: Check optional recognition models
-        run: |
-          for id in es-0.42 en-us-0.15; do
-            curl -fsSL --max-time 55 "https://alphacephei.com/vosk/models/vosk-model-small-$id.zip" -o /tmp/$id.zip && echo MODEL $(sha256sum /tmp/$id.zip)
-          done
-        continue-on-error: true
       - run: node tools/prepare.mjs --verify-only
       - uses: actions/setup-python@v5
         with:
@@ -46,6 +28,8 @@ jobs:
         run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq espeak-ng
           python3 -m pip install --quiet onnxruntime==1.22.0 'numpy<2.4'
+          curl -fsSL --retry 3 'https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX/resolve/main/onnx/model.onnx' -o /tmp/kokoro-render.onnx
+          sha256sum /tmp/kokoro-render.onnx
           python3 tools/voicebank.py
       - name: Verify radio library
         run: test "$(find app/local/assets/air -name '*.wav' | wc -l)" -eq 66

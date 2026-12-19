@@ -67,7 +67,7 @@ o=ort.SessionOptions()
 o.intra_op_num_threads=2
 o.inter_op_num_threads=1
 o.graph_optimization_level=ort.GraphOptimizationLevel.ORT_ENABLE_BASIC
-session=ort.InferenceSession(str(DATA/'model.onnx'),sess_options=o,providers=['CPUExecutionProvider'])
+session=ort.InferenceSession(str(Path('/tmp/kokoro-render.onnx') if Path('/tmp/kokoro-render.onnx').is_file() else DATA/'model.onnx'),sess_options=o,providers=['CPUExecutionProvider'])
 styles={k:np.fromfile(DATA/(k+'.bin'),dtype='<f4').reshape(-1,256) for k in ('dora','heart')}
 vocab=json.loads((DATA/'kokoconfig.json').read_text())['vocab']
 def phones(text,lang):
@@ -99,7 +99,7 @@ for language in ('es','en'):
             style=styles['dora'][n]*(1-w)+styles['heart'][n]*w
             audio=session.run(None,{'input_ids':np.array([[0,*codes,0]],np.int64),'style':style[None,:],
                                      'speed':np.array([1.052+.012*(i%3)],np.float32)})[0].flatten()
-            assert 5500<len(audio)<230000
+            assert 5500<len(audio)<230000 and np.isfinite(audio).all() and abs(audio).max()<4, (text,ipa,audio.min(),audio.max(),len(audio))
             nz=np.where(abs(audio)>.009)[0]
             audio=audio[max(0,nz[0]-800):nz[-1]+2200]
             write(OUT/f'{language}-{group}-{i}.wav',audio)
