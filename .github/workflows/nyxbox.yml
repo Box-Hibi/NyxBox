@@ -63,13 +63,18 @@ jobs:
       - name: Android emulator
         timeout-minutes: 10
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "emulator" "system-images;android-35;google_apis;x86_64"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          adb start-server
           echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n nyx -k "system-images;android-35;google_apis;x86_64"
           sudo chown "$USER" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd nyx -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader > /tmp/emulator.log 2>&1 &
-          adb wait-for-device
+          trap 'tail -40 /tmp/emulator.log; adb logcat -d -b crash | tail -60' ERR
+          timeout 120 adb wait-for-device
           until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done
           adb shell input keyevent 82
+          adb shell wm size 720x1520
+          adb shell wm density 320
           adb install -t NyxBox-1.7.0-prueba.apk
           adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           pkg=io.github.boxhibi.nyxbox.preview
@@ -83,7 +88,14 @@ jobs:
           sleep 2
           test -n "$pid" && test "$pid" = "$(adb shell pidof "$pkg")"
           adb exec-out screencap -p > regreso.png
+          adb shell dumpsys activity activities | grep -m1 'mResumedActivity\|topResumedActivity' || true
           adb shell am force-stop "$pkg"
           adb shell am instrument -w "$pkg.test/io.github.boxhibi.nyxbox.PlaybackCheck" | tee /tmp/check
           grep 'OK: MediaSession' /tmp/check
           adb emu kill
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regreso-android
+          path: regreso.png
+          if-no-files-found: ignore
