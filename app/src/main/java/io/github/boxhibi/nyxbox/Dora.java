@@ -75,7 +75,11 @@ final class Dora {
                     wave.putInt(0x46464952).putInt(bytes+36).putInt(0x45564157).putInt(0x20746d66)
                         .putInt(16).putShort((short)1).putShort((short)1).putInt(24000).putInt(48000)
                         .putShort((short)2).putShort((short)16).putInt(0x61746164).putInt(bytes);
-                    while(pcm.hasRemaining())wave.putShort((short)(32767*Math.max(-1,Math.min(1,pcm.get()))));
+                    while(pcm.hasRemaining()){
+                        float sample=pcm.get();
+                        if(!Float.isFinite(sample)||Math.abs(sample)>4)throw new IOException("Locución fuera de rango");
+                        wave.putShort((short)(32767*Math.max(-1,Math.min(1,sample))));
+                    }
                     File tmp=File.createTempFile("voice",".part",context.getCacheDir());
                     try{
                         try(var file=new FileOutputStream(tmp)){file.write(wave.array());}

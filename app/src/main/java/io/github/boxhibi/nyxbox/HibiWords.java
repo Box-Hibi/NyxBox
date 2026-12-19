@@ -57,10 +57,10 @@ final class HibiWords {
     static String theme(String raw){
         String q=clean(raw).replaceFirst("^(?:(?:oye|dj|hibi|por favor|pon|ponme|quiero|escuchar|reproduce|busca|musica|algo|una mezcla|canciones) +)*","").replaceFirst(" por favor$","");
         return switch(q){
-            case "para entrenar","de gimnasio","para el gym","para hacer ejercicio","para correr"->"música para entrenar";
-            case "para estudiar","para concentrarme","para leer"->"instrumental para estudiar";
-            case "tranquilo","tranquila","para relajarme","relajante","tranqui"->"música tranquila";
-            case "para bailar","de fiesta","para una fiesta"->"fiesta latina";
+            case "workout","workout music","play workout music","para entrenar","de gimnasio","para el gym","para hacer ejercicio","para correr"->"música para entrenar";
+            case "study music","play study music","para estudiar","para concentrarme","para leer"->"instrumental para estudiar";
+            case "relaxing music","play relaxing music","tranquilo","tranquila","para relajarme","relajante","tranqui"->"música tranquila";
+            case "party music","play party music","para bailar","de fiesta","para una fiesta"->"fiesta latina";
             case "rock","rock en espanol","reggaeton","salsa","bachata","hip hop","metal","pop latino","reggaeton de los 2000"->q;
             default->"";
         };

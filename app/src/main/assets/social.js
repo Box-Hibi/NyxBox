@@ -219,7 +219,7 @@ function socialEvent(name,v){
   el.innerHTML=v?'<span class="micStop"></span>':hibiMicIcon;return true
  }
  if(name==='hibiHeard'){
-  if(stationVisible()&&!dialog&&foreground&&v){$('#djPrompt').value=v;requestHibi(v)}
+  if(stationVisible()&&!dialog&&foreground&&v){$('#djPrompt').value='';$('#djPrompt').blur();requestHibi(v)}
   return true
  }
  if(name==='hibiSystem'){if(stationVisible())$('#systemVoice').hidden=false;return true}
@@ -265,7 +265,7 @@ const socialActions={
   db.djLang=v==='en'?'en':'es';save();send('hibiSettings',hibiContext());
   if(dialog==='locale')languagePanel();else hibiPanel()
  },
- djAsk(){const el=$('#djPrompt'),q=el.value.trim();if(q){el.blur();requestHibi(q)}else el.focus()},
+ djAsk(){const el=$('#djPrompt'),q=el.value.trim();if(q){el.blur();el.value='';requestHibi(q)}else el.focus()},
  community:communityView,server:()=>send('community',{target:'server'}),themeRepo:()=>send('community',{target:'repo'}),
  connect:()=>send('discordLogin'),unlink:()=>send('discordLogout'),presence:()=>send('presence',{enable:!discordProfile.presence}),
  openJson:()=>send('pick',{type:8}),jsonOut:dest=>send('jsonShare',{data:sharedSelection,discord:dest==='discord'}),

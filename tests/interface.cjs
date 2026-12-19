@@ -303,8 +303,7 @@ const assert = require('node:assert/strict');
     await value(()=>{hidePlayer(true);navigate('home');nextSlide=Date.now()+60000});
     await value(()=>{const rail=$('.heroes');rail.scrollLeft=0});
     await page.waitForTimeout(340);
-    const heroPreview=await page.screenshot({type:'jpeg',quality:74});
-    for(const chunk of heroPreview.toString('base64').match(/.{1,2200}/g))console.log('viewShothome '+chunk);
+    await page.screenshot({path:'inicio-radio.png'});
     await click('dj',null,'.stationHero');
     const request=await value(()=>commandsSent.filter(([k])=>k==='hibi').at(-1)[1]);
     assert.equal(request.speaker,'pulso');assert.equal(request.mood,'up');assert.equal(request.comment,'radio');
@@ -343,6 +342,12 @@ const assert = require('node:assert/strict');
     const ask=await value(()=>commandsSent.filter(([k])=>k==='hibi').at(-1)[1]);
     assert.equal(ask.query,'Busca Luna y reprodúcela');assert.equal(ask.mood,'up');
     await call('hibiStatus','¿Qué te apetece escuchar?');
+    assert.equal(await page.locator('#player [data-do=likeNow]').isVisible(),true);
+    await click('queue',null,'#player');
+    assert.equal(await value(()=>dialog),'queue');await click('close');
+    await call('state',{...base,idx:1,onAir:true});
+    await click('radioSave',null,'#player');
+    assert.equal(await value(()=>dialog),'rights');await click('close');
     const signals=await value(()=>{
       const [a,b]=queue,saved=db.history,favs=db.likes;
       try{
@@ -357,17 +362,12 @@ const assert = require('node:assert/strict');
     await page.waitForTimeout(320);
     await value(()=>{sheet.scrollTop=0});
     await page.screenshot({path:'hibi.png'});
-    const radioShot=async key=>{
-        const jpg=await page.screenshot({type:'jpeg',quality:74});
-        for(const chunk of jpg.toString('base64').match(/.{1,2200}/g))console.log('viewShot'+key+' '+chunk)
-    };
-    await radioShot('main');
     for(const [width,height] of [[320,568],[720,390]]){
       await page.setViewportSize({width,height});
       await page.waitForTimeout(220);
       assert.ok(await value(()=>$('#player').scrollWidth<=$('#player').clientWidth+1));
       assert.ok(await value(()=>$('#djPrompt').getBoundingClientRect().width>20));
-      await page.screenshot({path:'radio-'+width+'.png'});await radioShot(width);
+      await page.screenshot({path:'radio-'+width+'.png'});
     }
     await page.setViewportSize({width:400,height:840});
     await click('djCancel');
@@ -380,6 +380,10 @@ const assert = require('node:assert/strict');
     assert.ok(voice.preview&&voice.djLang==='en');
     await click('djBreaks');assert.equal(await value(()=>db.hibiBreaks),false);
     await click('djBreaks');await click('djLanguage','es');
+    await value(()=>commands.languages());
+    await click('appLanguage','en');
+    assert.equal(await page.locator('nav [data-a=library]').getAttribute('aria-label'),'Library');
+    await click('appLanguage','es');
     await click('close');
     const count=await value(()=>commandsSent.filter(([k])=>k==='hibi').length);
     await call('hibiHeard','Siguiente');

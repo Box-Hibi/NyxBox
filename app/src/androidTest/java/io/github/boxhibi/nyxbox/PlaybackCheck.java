@@ -149,7 +149,12 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 throw new AssertionError("Usa un emulador de prueba sin cola guardada.");
             // Exercise the same foreground audio focus path as a play tap on Android 15+.
             var screen=(MainActivity)startActivitySync(new Intent(app,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            until(()->screen.visible&&screen.ready&&screen.hasWindowFocus(),"La app no pasó al primer plano");
+            try{until(()->screen.visible&&screen.ready&&screen.hasWindowFocus(),"La app no pasó al primer plano");}
+            catch(AssertionError failure){
+                var info=new java.util.concurrent.CompletableFuture<String>();
+                ui(()->{screen.web.evaluateJavascript("[document.readyState,typeof receive,typeof Nyx,document.body.childElementCount,document.body.innerText.slice(0,60)]",info::complete);return null;});
+                throw new AssertionError("visible="+screen.visible+" ready="+screen.ready+" focus="+ui(screen::hasWindowFocus)+" dom="+info.get(3,TimeUnit.SECONDS),failure);
+            }
             attached=app.bindService(new Intent(app,Deck.class).setAction("nyx.local"),this,Context.BIND_AUTO_CREATE);
             if(!attached||!bound.await(12,TimeUnit.SECONDS))throw new AssertionError("Falta servicio");
             var token=new androidx.media3.session.SessionToken(app,new ComponentName(app,Deck.class));
@@ -189,7 +194,9 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             if(firstVoice.equals(secondVoice)||firstVoice.length()<24044||secondVoice.length()<24044||
                 Arrays.equals(java.nio.file.Files.readAllBytes(firstVoice.toPath()),java.nio.file.Files.readAllBytes(secondVoice.toPath())))
                 throw new AssertionError("Las dos voces deben producir audio diferente");
-            java.nio.file.Files.copy(pulso.toPath(),new File(app.getCacheDir(),"test-pulso.wav").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            try(var spot=app.getAssets().open("air/es-start-0.wav")){
+                java.nio.file.Files.copy(spot,new File(app.getCacheDir(),"test-pulso.wav").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
             android.util.Log.i("HibiTest","Dora "+firstVoice.length()+" bytes, Alex "+secondVoice.length()+" bytes");
 
             ui(()->{deck.automatic=false;return null;});
@@ -321,7 +328,17 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             if(!Hibi.choices("bad bunny",true,"",artistPool).getJSONObject(0).getString("id").equals(SECOND)
                     ||Hibi.choices("bad bunny",true,"",new JSONArray().put(artistPool.get(0))).length()!=0)
                 throw new AssertionError("Se sustituyó al artista solicitado");
-            // Prime just the WAV cache so the test measures the real player and volume, not emulator speed.
+            // The prerecorded clips must work without warming any speech cache.
+            File archive=new File(app.getCacheDir(),"dictation-es.zip");
+            if(archive.isFile()){
+                try(var src=new java.io.FileInputStream(archive)){LocalDictation.installFrom(app,"es",src);}
+                try(var mdl=new org.vosk.Model(LocalDictation.path(app,"es").getAbsolutePath());
+                    var rec=new org.vosk.Recognizer(mdl,16000f)){
+                    rec.acceptWaveForm(new short[1600],1600);
+                    if(!new JSONObject(rec.getFinalResult()).has("text"))throw new AssertionError("Reconocimiento local");
+                    lists+=" Vosk=ok";
+                }
+            }
             String lrc=LyricSearch.ttml("<tt><body><p begin='00:01.50'><span begin='1.5s' end='2s'>Hola</span> <span begin='2.1s'>mundo</span></p></body></tt>",5);
             if(!lrc.contains("[00:01.500]")||!lrc.contains("<00:02.100>mundo"))throw new AssertionError("TTML "+lrc);
             for(String lang:new String[]{"es","en"})for(String group:new String[]{"start","request","next","mid"}){

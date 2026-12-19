@@ -24,21 +24,25 @@ final class LocalDictation {
     }
     static void install(Context c,String lang)throws Exception {
         if(ready(c,lang))return;
+        var conn=Catalog.open("https://alphacephei.com/vosk/models/"+model(lang)+".zip");
+        conn.setReadTimeout(20000);
+        try(var source=conn.getInputStream()){installFrom(c,lang,source);}
+        finally{conn.disconnect();}
+    }
+    static void installFrom(Context c,String lang,InputStream source)throws Exception {
         if(!installing.compareAndSet(false,true))throw new IOException();
         File base=c.getNoBackupFilesDir(),zip=new File(base,"dictation.zip"),tmp=new File(base,"speech-part");
         try{
             discard(tmp);
             String name=model(lang);
-            var conn=Catalog.open("https://alphacephei.com/vosk/models/"+name+".zip");
-            conn.setReadTimeout(20000);
             MessageDigest digest=MessageDigest.getInstance("SHA-256");
             byte[] b=new byte[32768];int n,total=0;
-            try(var in=conn.getInputStream();var out=new FileOutputStream(zip)){
-                while((n=in.read(b))!=-1){
+            try(var out=new FileOutputStream(zip)){
+                while((n=source.read(b))!=-1){
                     if(Thread.currentThread().isInterrupted()||(total+=n)>65000000)throw new IOException();
                     out.write(b,0,n);digest.update(b,0,n);
                 }
-            }finally{conn.disconnect();}
+            }
             String expected="en".equals(lang)?"30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498":"09b239888f633ef2f0b4e09736e3d9936acfd810bc65d53fad45261762c6511f";
             StringBuilder hex=new StringBuilder();
             for(byte x:digest.digest())hex.append(String.format(Locale.ROOT,"%02x",x&255));

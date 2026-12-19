@@ -29,19 +29,25 @@ final class HibiRadio implements Player.Listener {
     private JSONObject prefs;
     String caption="";
     boolean active;
+    private boolean retuning;
+    boolean onAir(){return active||retuning;}
     HibiRadio(Deck d){deck=d;}
     private Player player(){return deck.player;}
     private void emit(){
-        if(deck.ui!=null)try{deck.ui.event("hibiAir",new JSONObject().put("active",active).put("caption",caption));}catch(Exception ignored){}
+        if(deck.ui!=null)try{deck.ui.event("hibiAir",new JSONObject().put("active",onAir()).put("caption",caption));}catch(Exception ignored){}
     }
     void configure(JSONObject settings){
         if(!active)return;
         try{for(String key:new String[]{"speaker","mood","breaks","djLang"})if(settings.has(key))prefs.put(key,settings.get(key));}
         catch(Exception ignored){}
-        if(!prefs.optBoolean("breaks",true))deck.main.removeCallbacks(middle);
-        else scheduleMiddle();
+        scheduleMiddle();
     }
     void begin(JSONObject args,JSONObject pick,boolean request)throws Exception{
+        retuning=active;
+        try{tune(args,pick,request);}
+        finally{retuning=false;emit();deck.changed();}
+    }
+    private void tune(JSONObject args,JSONObject pick,boolean request)throws Exception{
         stop();
         prefs=new JSONObject();
         for(String key:new String[]{"name","speaker","mood","breaks","djLang","online","provider","reason"})if(args.has(key))prefs.put(key,args.get(key));
@@ -162,6 +168,12 @@ final class HibiRadio implements Player.Listener {
         else if(waiting)intro();
         else scheduleMiddle();
     }
+    @Override public void onPlaybackParametersChanged(androidx.media3.common.PlaybackParameters params){
+        if(active)scheduleMiddle();
+    }
+    @Override public void onRepeatModeChanged(int repeat){
+        if(active)scheduleMiddle();
+    }
     private void intro(){
         waiting=false;
         if(!active||quiet||!player().isPlaying()||deck.videoOpen())return;
@@ -169,7 +181,7 @@ final class HibiRadio implements Player.Listener {
             JSONObject song=deck.at(player().getCurrentMediaItemIndex());
             JSONObject cue=context.getOrDefault(deck.current(),new JSONObject());
             String by=song.optString("artist"),title=Titles.compact(song.optString("title"),by);
-            String mood=prefs.optString("mood","natural");
+            String mood="up";
             HibiVoice line=first?HibiVoice.introduce(prefs.optString("name"),mood,explicit?"request":cue.optString("reason",prefs.optString("reason")),Calendar.getInstance().get(Calendar.HOUR_OF_DAY),turn,title,by,cue.optString("previous"),!explicit):
                 HibiVoice.onAir(title,by,mood,turn,false);
             String group=first?(explicit?"request":"start"):"next";
@@ -182,7 +194,7 @@ final class HibiRadio implements Player.Listener {
     private final Runnable warm=this::warmNext;
     private void warmNext(){
         Player p=player();
-        if(!active||quiet||!p.isPlaying()||!"es".equals(prefs.optString("djLang","es"))||played%3!=1)return;
+        if(!active||quiet||deck.low||deck.getSystemService(android.app.ActivityManager.class).isLowRamDevice()||!p.isPlaying()||!"es".equals(prefs.optString("djLang","es"))||played%3!=1)return;
         int next=p.getNextMediaItemIndex();
         if(!own(next)||p.getDuration()-p.getCurrentPosition()<25000)return;
         try{
@@ -213,7 +225,7 @@ final class HibiRadio implements Player.Listener {
     }
     private void mix(){
         Player p=player();
-        if(!active||quiet||!p.isPlaying()||video()||p.getDuration()<=0||!own(p.getNextMediaItemIndex())){resetBlend();return;}
+        if(!active||quiet||!p.isPlaying()||p.getRepeatMode()==Player.REPEAT_MODE_ONE||video()||p.getDuration()<=0||!own(p.getNextMediaItemIndex())){resetBlend();return;}
         long left=(long)((p.getDuration()-p.getCurrentPosition())/Math.max(.3f,p.getPlaybackParameters().speed));
         if(left>1400){resetBlend();deck.main.postDelayed(blend,left-1400);return;}
         if(!ducked&&left>0){

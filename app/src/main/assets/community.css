@@ -133,13 +133,13 @@ body #player.paper[data-style=radio]{background:radial-gradient(ellipse at 50% 1
 #player[data-style=radio] .transport .icon.active,#player[data-style=radio] .dock .active{color:#a02d0a;background:#ffdfd3}
 #player[data-style=radio] .dock{position:relative;display:flex;align-items:center;border:0;margin:0 4%;padding:14px 0 18px;min-height:72px;gap:2px;flex:none}
 .requestBar{min-width:0;display:flex;align-items:center;flex:1;gap:0;border-radius:40px;background:#ebe8e5}
-.requestBar input{display:block;border:0;background:none;box-shadow:none;margin:0;padding:0;min-width:0;flex:1;color:#211918;font-size:14px;height:46px}
+.requestBar input{display:block;border:0;background:none;box-shadow:none;margin:0;padding:0 0 0 9px;min-width:0;flex:1;color:#211918;font-size:14px;height:46px}
 .requestBar input::placeholder{color:#61534c;opacity:1}
 #player[data-style=radio] .dock .icon{flex:none;width:44px;min-width:44px;height:46px;border-radius:50%}
 #player[data-style=radio] .dock .hibiMic{background:#202021;color:white;width:46px}
 #player[data-style=radio] .dock .recording{background:#b1250e}
 #player[data-style=radio] #systemVoice{position:absolute;bottom:95%;background:#252321;color:white;border-radius:22px;padding:4px}
-.requestBar:focus-within~.icon{display:none}
+.requestBar:has(input:focus)~.icon{display:none}
 #micOptions{padding-block:8px}
 #sheet[data-view=locale] .djOptions{margin:12px 0 22px}
 body.speakingDj:not(.still,.suspended) .radioDisc .ripples{animation:radioBeat 700ms ease-in-out infinite alternate}

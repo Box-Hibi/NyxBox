@@ -108,7 +108,7 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x nyx
           sudo chown "$USER" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd nyx -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader > /tmp/emulator.log 2>&1 &
-          trap 'tail -40 /tmp/emulator.log; timeout 5 adb logcat -d | grep -Ei "ExoPlayer|MediaSession|AudioFocus|AndroidRuntime|PlaybackException|FATAL EXCEPTION" | tail -80' ERR
+          trap 'tail -40 /tmp/emulator.log; timeout 5 adb logcat -d | grep -Ei "ExoPlayer|MediaSession|AudioFocus|AndroidRuntime|PlaybackException|FATAL EXCEPTION|CONSOLE|chromium|WebView" | tail -80' ERR
           sleep 3
           kill -0 $!
           timeout 100 adb wait-for-device
@@ -132,6 +132,10 @@ jobs:
           }
           public_sample spotify 'https://open.spotify.com/embed/playlist/37i9dQZEVXbJlM6nvL1nD1'
           public_sample apple 'https://music.apple.com/ec/playlist/top-100-ecuador/pl.41b0d399afea495699dbc7660994a96c'
+          if curl -fsSL --max-time 40 https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip -o /tmp/dictation-es.zip; then
+            adb shell run-as "$pkg" mkdir -p cache
+            adb shell -T run-as "$pkg" sh -c "'cat > cache/dictation-es.zip'" < /tmp/dictation-es.zip
+          fi
           activity=$pkg/io.github.boxhibi.nyxbox.MainActivity
           adb shell am start -W -n "$activity"
           sleep 5
@@ -144,6 +148,8 @@ jobs:
           adb exec-out screencap -p > regreso.png
           adb shell dumpsys activity activities | grep -m1 'mResumedActivity\|topResumedActivity' || true
           adb shell am force-stop "$pkg"
+          adb shell input keyevent 82
+          sleep 2
           adb shell am instrument -w "$pkg.test/io.github.boxhibi.nyxbox.PlaybackCheck" | tee /tmp/check
           grep 'OK: MediaSession' /tmp/check
           adb exec-out run-as "$pkg" cat cache/test-pulso.wav > DJ-Hibi-Pulso.wav
