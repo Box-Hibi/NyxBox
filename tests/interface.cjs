@@ -58,8 +58,10 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('.hero').count(),4);
     assert.equal(await page.locator('.movie').count(),1);
     await page.waitForFunction(()=>document.querySelector('.hero img').naturalWidth===1200);
+    await value(()=>{const rail=$('.heroes');rail.scrollLeft=rail.clientWidth*2;rail.dispatchEvent(new Event('scroll'))});
     await page.waitForFunction(()=>document.querySelectorAll('.hero img')[1].naturalWidth===96 &&
       !document.querySelectorAll('.hero img')[1].hasAttribute('data-hd'));
+    await value(()=>{const rail=$('.heroes');rail.scrollLeft=rail.clientWidth});
     await value(()=>{window.loadedPoster=document.querySelector('.hero img');draw()});
     assert.ok(await value(()=>loadedPoster===document.querySelector('.hero img')));
     assert.equal(await page.locator('.stationHero h1').innerText(),'Prueba DJ Hibi');
