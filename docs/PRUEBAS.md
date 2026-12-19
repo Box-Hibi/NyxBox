@@ -1,3 +1,19 @@
+# Verificación de NyxBox 1.8.0
+
+Código de versión 9, mínimo API 26 y destino 36. [Compilación y pruebas](https://github.com/Box-Hibi/NyxBox/actions/runs/50455408581) del [código de la APK](https://github.com/Box-Hibi/NyxBox/commit/1efeb0cec0b604cea59a2abe7b4d133e9f01e355). El instalador de prueba se identifica como `io.github.boxhibi.nyxbox.preview` y se firma con la clave de depuración del ejecutor.
+
+| Prueba | Resultado y alcance |
+| --- | --- |
+| HibiCheck | Pasaron los ejemplos de órdenes, negación, acentos, selección y diversidad de locución. |
+| Interfaz | Chromium con Playwright y puente Android simulado. Pasaron los cambios de aspecto, prueba de voz, dictado simulado, descarte de un resultado tardío, búsqueda de clip editada, búsqueda pendiente al abrir artista y eliminación de una sola repetición. Se verificaron los controles del reproductor en tres tamaños. |
+| Android 15 | La APK compiló y pasó la verificación de firma. El emulador comprobó la selección entre canciones, el cambio de calidad entre lectores, MediaSession, descarga, reproducción, recuperación y cola. |
+| Voz | En una prueba local separada se extrajeron de la APK los pesos, el vocabulario y Dora. ONNX Runtime de escritorio produjo 4,65 s, 3,88 s y 3,15 s de audio para sendos ejemplos de Natural, Suave y Enérgica. Esta medición corresponde a la duración de los audios. |
+| Portada al volver a descargar | Se repitió la secuencia de guardar, borrar y guardar con almacenamiento temporal y una descarga simulada. La segunda operación volvió a guardar la imagen. |
+
+Para comprobarlo en el teléfono, mantén una cola con varias canciones y toca el micrófono. Rechaza primero el permiso y comprueba que puedas escribir. Habilítalo, pide una canción local y otra en línea. Prueba salir durante el dictado, cancelar una búsqueda y pausar desde la notificación durante la locución. Verifica que se recupera el volumen y que una respuesta tardía no cambia la música. Quedan pendientes la captura con micrófono físico, la fidelidad del reconocimiento de nombres según el idioma instalado y el rendimiento en datos móviles reales.
+
+---
+
 # Verificación de NyxBox 1.7.0
 
 Código de versión 8, mínimo API 26 y destino 36. [Resultados y artefactos](https://github.com/Box-Hibi/NyxBox/actions/runs/50431495614).

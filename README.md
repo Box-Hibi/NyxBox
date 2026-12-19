@@ -1,8 +1,16 @@
-# NyxBox 1.7.0
+# NyxBox 1.8.0
 
 Reproductor para Android con interfaz en español, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. NyxBox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
 
 [Mapa de pantallas y comparación con Mochy](docs/EXPERIENCIA.md) · [Pruebas y limitaciones](docs/PRUEBAS.md) · [Licencia](LICENSE)
+
+## DJ Hibi y reproducción en la 1.8.0
+
+- Toca el gato del reproductor para escuchar una recomendación. Si prefieres elegir tú, toca el micrófono de la fila inferior y di «Busca Me rehúso de Danny Ocean y reprodúcela», «Pausa» o «Siguiente canción». También puedes escribir. La elección usa la cola actual. Si el tema no figura en ella, Hibi lo inserta después del actual y salta a esa posición.
+- En **Perfil → DJ Hibi** puedes escuchar **Natural**, **Suave** y **Enérgica** con **Probar voz** sin cambiar de canción. Elige **Tinta**, **Pulso**, **Cromo** o una foto de tu galería. Los tres estilos de voz usan la misma voz española Dora de Kokoro-82M. Las frases cambian con el momento del día y la relación que tengas con la canción. La primera síntesis de una frase puede tardar. Se conserva una caché limitada de saludos en el teléfono.
+- El permiso de micrófono se solicita al intentar dictar. Se escucha una petición por toque, hasta 15 segundos. Puedes detenerla tocando de nuevo el micrófono o cerrando el panel. Al salir de la app se detiene la captura. NyxBox no guarda grabaciones del micrófono.
+- Se usa el reconocimiento local disponible a partir de Android 12 con el idioma español instalado. Si falta, puedes escribir o seleccionar expresamente el dictado del sistema para una petición. Este último puede usar internet. El análisis del historial, las órdenes rápidas, Cactus y la síntesis se ejecutan en el teléfono. Si no hay coincidencia en tu música y hay conexión, se consulta el catálogo elegido con los términos de búsqueda. El modo local evita esa consulta.
+- Modificar una búsqueda de videoclip conserva el audio y la cola. Abrir un artista mientras llegan resultados ya no bloquea el buscador. Eliminar una canción repetida quita solo la fila elegida. La selección de calidad se mantiene para los rangos de una lectura y se vuelve a evaluar al abrir otra. Las portadas se pueden volver a guardar al borrar y descargar otra vez el mismo audio.
 
 ## Novedades de la 1.7.0
 
@@ -21,8 +29,8 @@ El flujo [NyxBox Android](https://github.com/Box-Hibi/NyxBox/actions/workflows/n
 ## Novedades de la 1.6.0
 
 - **DJ Hibi** se abre con el gato de los auriculares en el reproductor. Al tocarlo, saluda y reproduce una elección. También puedes entrar en **Perfil → DJ Hibi** para escribir «pasa a la siguiente canción» o cambiar su imagen sin iniciar una recomendación.
-- El teléfono ordena las canciones disponibles según artistas, favoritos, tiempo de escucha e historial. Da prioridad a la biblioteca local y penaliza las repeticiones recientes. La elección sustituye la cola actual por una canción. Sin conexión, añade primero archivos del teléfono.
-- Cactus Compute Needle3 interpreta órdenes escritas y selecciona una herramienta del reproductor. El saludo en español lo sintetiza Kokoro-82M con la voz Dora. No se envían nombres, órdenes ni historial a un servicio de IA. La primera síntesis puede tardar y se guarda en caché. Si falla el motor de voz, continúa la reproducción. No se necesita micrófono.
+- El teléfono ordena las canciones disponibles según artistas, favoritos, tiempo de escucha e historial. Da prioridad a la biblioteca local y penaliza las repeticiones recientes. Desde la 1.8 se conserva la cola. Sin conexión, añade primero archivos del teléfono.
+- Cactus Compute Needle3 interpreta órdenes escritas y selecciona una herramienta del reproductor. El saludo en español lo sintetiza Kokoro-82M con la voz Dora. La primera síntesis puede tardar y se guarda en caché. Si falla el motor de voz, continúa la reproducción. Puedes seguir usando el teclado sin dar permiso al micrófono.
 - **MediaSession** permite el control de la reproducción desde Android y clientes compatibles. Los controladores de otras aplicaciones tienen restricciones para modificar la cola, el volumen y la superficie de vídeo.
 - **Compartir** en una canción o en las opciones de una playlist genera un JSON con enlaces y metadatos. Se omiten los archivos locales. Elige Discord u otra aplicación y decide dónde enviarlo. Para recibirlo, descarga el archivo y abre **Perfil → Comunidad → Abrir playlist o tema JSON**. Las copias completas de la biblioteca son privadas y deben mantenerse separadas.
 - **Perfil → Comunidad** abre el [servidor de Discord](https://discord.gg/4eFGkYukW4) y el [catálogo de temas](themes/README.md). La galería funciona sin cuenta. La vinculación de perfil y Rich Presence están desactivadas en esta APK. Consulta [el estado de la integración](docs/COMUNIDAD.md).
@@ -101,7 +109,7 @@ En Windows, después del paso de Node, ejecuta `gradlew.bat :app:assembleDebug`.
 | --- | --- |
 | MainActivity | WebView con recursos locales, selector de documentos, gestión de ventanas, mensajes entre interfaz y servicio y superficie de vídeo. |
 | Deck | Servicio Media3, ExoPlayer, cola, sesión, efectos, descargas en serie y registro de escucha. |
-| Hibi y Dora | Interpretación de órdenes, control del volumen durante el saludo y síntesis local con ONNX Runtime. |
+| Hibi, HibiWords, HibiMic, HibiVoice y Dora | Órdenes y búsquedas, micrófono por toque, locución en español, control del volumen y síntesis local con ONNX Runtime. |
 | Community y ShareFile | Catálogo público, flujos de Discord y archivos JSON de solo lectura. |
 | MusicFeed | Lectura de secciones públicas, colecciones y radio de YouTube Music. |
 | Catalog | Búsqueda de metadatos, resolución temporal de transmisiones y consulta de letras. |
