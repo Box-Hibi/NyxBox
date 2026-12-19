@@ -700,3 +700,10 @@ body[data-shape=halo] #player.paper .playBtn{outline:2px solid #595092;outline-o
 .offlineRows .loadingRow :is(i,b){animation-iteration-count:2}
 body:is(.still,.suspended) :is(.loadingRow i,.loadingRow b,.mockHero b,#cover.turntable img){animation-play-state:paused!important}
 @media(prefers-reduced-motion:reduce){.needle{transition:none}}
+
+.appVolume{display:inline-flex;align-items:center;gap:5px;min-height:40px;padding:0 10px;font-size:12px;color:inherit;font-variant-numeric:tabular-nums}
+.gain{display:block;padding:16px 2px 4px}.gain input{min-height:42px;width:100%;accent-color:var(--accent)}
+.cacheOptions{flex-wrap:wrap;gap:8px;overflow:visible}.cacheOptions button{min-height:44px}
+#sheet[data-view=inbox]{height:100%;max-height:100%;border:0;border-radius:0;padding-top:calc(10px + var(--safe));background:var(--base)}
+.notice{border-top:1px solid #ffffff21;padding:22px 0;overflow-wrap:anywhere}.notice small{color:var(--sub)}.notice h3{margin:7px 0;font-size:19px}.notice p{line-height:1.5;white-space:pre-wrap;color:#ddd}
+.unread{position:relative}.unread:after{content:"";position:absolute;top:7px;right:6px;width:10px;height:10px;border-radius:50%;background:var(--accent);border:2px solid var(--base)}

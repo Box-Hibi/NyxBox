@@ -40,7 +40,7 @@ function apply(){
  document.body.dataset.home=db.homeStyle;root.setProperty('--lyricSize',db.letterSize+'px');document.body.classList.toggle('still',!motion());
  document.body.classList.toggle('flat',!db.dock);document.body.classList.toggle('clear',!db.blur);
 }
-const englishUI={"Inicio":"Home","Perfil":"Profile","Buscar":"Search","Biblioteca":"Library","Explorar":"Explore","Mi música":"My music","Explorar por género":"Browse by genre","Búsquedas recientes":"Recent searches","Todo":"All","Locales":"Local","Vídeos":"Videos","Listas":"Lists","Álbumes":"Albums","Artistas":"Artists","Canciones":"Songs","Descargas":"Downloads","Tus playlists":"Your playlists","Importar playlist":"Import playlist","Crear playlist":"Create playlist","Favoritos":"Favorites","Historial":"History","Más sonadas":"Most played","Escuchadas hace poco":"Recently played","Tu música":"Your music","Selección rápida":"Quick picks","Vídeos musicales":"Music videos","Buscar videoclips":"Find videos","Preferencias":"Preferences","Comunidad":"Community","Discord, temas y playlists":"Discord, themes and playlists","Apariencia":"Appearance","Colores, portada y movimiento":"Colors, covers and motion","Sonido":"Sound","Control flotante":"Floating controls","Reproducción":"Playback","Búsqueda":"Search","Datos y almacenamiento":"Data and storage","Copias de seguridad y descargas":"Backups and downloads","Acerca de NyxBox":"About NyxBox","Idiomas":"Languages","Pulso · Enérgica":"Pulso · Energetic","Velocidad, calidad y temporizador":"Speed, quality and sleep timer","Minimizar":"Minimize","Cerrar":"Close","A continuación":"Up next","Reproducir":"Play","Reproducir o pausar":"Play or pause","Pausar":"Pause","Anterior":"Previous","Siguiente":"Next","Favorito":"Favorite","Letra":"Lyrics","Cancelar":"Cancel","Guardar":"Save","Añadir":"Add","Volver":"Back","Notificaciones":"Notifications","Actualizar":"Refresh","Reintentar":"Retry","Personalizar":"Customize","Ver estadísticas":"View statistics","Aleatorio":"Shuffle","Hablar con DJ Hibi":"Speak to DJ Hibi","Añadir a playlist":"Add to playlist","Descargar":"Download","Compartir":"Share","Ecualizador":"Equalizer","Temporizador":"Sleep timer","Editar nombre":"Edit name","Exportar copia JSON":"Export JSON backup","Importar copia JSON":"Import JSON backup","Buscar en mi música":"Search my library","Mostrar el gato sobre otras aplicaciones":"Show the cat over other apps","Modo de repetición":"Repeat mode"};
+const englishUI={"Inicio":"Home","Perfil":"Profile","Buscar":"Search","Biblioteca":"Library","Explorar":"Explore","Mi música":"My music","Explorar por género":"Browse by genre","Búsquedas recientes":"Recent searches","Todo":"All","Locales":"Local","Vídeos":"Videos","Listas":"Lists","Álbumes":"Albums","Artistas":"Artists","Canciones":"Songs","Descargas":"Downloads","Tus playlists":"Your playlists","Importar playlist":"Import playlist","Crear playlist":"Create playlist","Favoritos":"Favorites","Historial":"History","Más sonadas":"Most played","Escuchadas hace poco":"Recently played","Tu música":"Your music","Selección rápida":"Quick picks","Vídeos musicales":"Music videos","Buscar videoclips":"Find videos","Preferencias":"Preferences","Temas":"Themes","Abrir playlist o tema":"Open playlist or theme","Apariencia":"Appearance","Colores, portada y movimiento":"Colors, covers and motion","Sonido":"Sound","Control flotante":"Floating controls","Reproducción":"Playback","Búsqueda":"Search","Datos y almacenamiento":"Data and storage","Copias de seguridad y descargas":"Backups and downloads","Acerca de Nextbox":"About Nextbox","Idiomas":"Languages","Radio · Enérgica":"Pulso · Energetic","Velocidad, calidad y temporizador":"Speed, quality and sleep timer","Minimizar":"Minimize","Cerrar":"Close","A continuación":"Up next","Reproducir":"Play","Reproducir o pausar":"Play or pause","Pausar":"Pause","Anterior":"Previous","Siguiente":"Next","Favorito":"Favorite","Letra":"Lyrics","Cancelar":"Cancel","Guardar":"Save","Añadir":"Add","Volver":"Back","Notificaciones":"Notifications","Actualizar":"Refresh","Reintentar":"Retry","Personalizar":"Customize","Ver estadísticas":"View statistics","Aleatorio":"Shuffle","Hablar con DJ Hibi":"Speak to DJ Hibi","Añadir a playlist":"Add to playlist","Descargar":"Download","Compartir":"Share","Ecualizador":"Equalizer","Temporizador":"Sleep timer","Editar nombre":"Edit name","Exportar copia JSON":"Export JSON backup","Importar copia JSON":"Import JSON backup","Buscar en mi música":"Search my library","Mostrar el gato sobre otras aplicaciones":"Show the cat over other apps","Modo de repetición":"Repeat mode"};
 const ui=s=>db.uiLang==='en'&&Object.prototype.hasOwnProperty.call(englishUI,s)?englishUI[s]:s;
 const B=(cmd,content,cls='',arg='',label='')=>`<button class="${cls}" data-do="${cmd}" data-a="${esc(arg)}" ${label?'aria-label="'+esc(ui(label))+'"':''}>${content}</button>`;
 const I=(cmd,key,name,arg='',active=false,size=23)=>B(cmd,icon(key,active&&key==='heart',size),'icon'+(active?' active':''),arg,name);
@@ -191,7 +191,7 @@ function feedCard(t,cmd='feature',wide=false){
  return B(cmd,`<span class="tileArt">${listArt(t)}${wide?icon('play',true,20):''}</span><strong>${esc(t.title)}</strong><small>${esc(label)}</small>`,'card '+(wide?'movie ':'')+(t.kind==='artist'?'portrait':''),t.id);
 }
 function topBar(){
- return `<header><span class="brand line">${logo}NyxBox</span><div class="line">${I('refresh','sync','Actualizar')+B('inbox',bell,'icon','','Notificaciones')+B('tab',avatar(),'avatar','user','Perfil')}</div></header>`;
+ return `<header><span class="brand line">${logo}Nextbox</span><div class="line">${I('refresh','sync','Actualizar')+B('inbox',bell,'icon'+(hasNews()?' unread':''),'','Notificaciones')+B('tab',avatar(),'avatar','user','Perfil')}</div></header>`;
 }
 function home(){
  const allTracks=feedTracks(),videos=allTracks.filter(t=>t.clip),collections=feedItems().filter(t=>t.kind!=='song');
@@ -363,13 +363,13 @@ function user(){
  const top=popular(),mins=Math.floor(top.reduce((a,t)=>a+t.seconds,0)/60);
  return head('Perfil',I('rename','edit','Editar nombre'))+`<div class="profile"><button class="avatar" data-do="avatar" aria-label="Cambiar foto">${avatar()}</button>${title(trimmedName(),tr('Mi perfil','My profile'))}</div>
  <div class="rec"><span class="eyebrow">${tr('Tu actividad','Your activity')}</span><div class="stats"><span><b>${mins}</b><small>${tr('minutos','minutes')}</small></span><span><b>${top.length}</b><small>${tr('canciones','songs')}</small></span><span><b>${db.likes.length}</b><small>${tr('favoritas','favorites')}</small></span></div>${action('stats','bars','Ver estadísticas')}</div>`+
- section('NyxBox')+action('djSetup','headphones','DJ Hibi','','Pulso · Enérgica',true)+action('community','link','Comunidad','','Discord, temas y playlists',true)+section('Preferencias')+action('languages','translate','Idiomas','',db.uiLang==='en'?'English':'Español',true)+action('looks','star','Apariencia','','Colores, portada y movimiento',true)+action('eq','eq','Sonido','','Ecualizador y efectos',true)+
+ section('Nextbox')+action('djSetup','headphones','DJ Hibi','','Radio · Enérgica',true)+action('themeHub','custom','Temas')+action('openJson','upload','Abrir playlist o tema')+section('Preferencias')+action('languages','translate','Idiomas','',db.uiLang==='en'?'English':'Español',true)+action('looks','star','Apariencia','','Colores, portada y movimiento',true)+action('eq','eq','Sonido','','Ecualizador y efectos',true)+
  action('floatControl','expand','Control flotante','',state.bubble?'Activado · Toca para desactivar':'Mostrar el gato sobre otras aplicaciones',true)+ action('playback','headphones','Reproducción','','Velocidad, calidad y temporizador',true)+action('source','search','Búsqueda','','Catálogo y música guardada',true)+
- action('data','library','Datos y almacenamiento','','Copias de seguridad y descargas',true)+action('about','moon','Acerca de NyxBox','','Versión 1.9.1',true);
+ action('data','library','Datos y almacenamiento','','Copias de seguridad y descargas',true)+action('about','moon','Acerca de Nextbox','','Versión 2.0.0',true);
 }
 function welcome(){
  $('footer').hidden=true;
- main.innerHTML=`<div class="splash"><div class="line brand">${logo}NyxBox</div><div class="welcomeNote">${icon('headphones',false,90)}</div><h1>¿Cómo te<br>llamamos?</h1><p>Puedes cambiar tu nombre en Perfil.</p><label class="field nameInput"><input id="nick" maxlength="28" placeholder="Tu nombre (opcional)" enterkeyhint="done"></label>${primary('begin','arrow','Entrar a NyxBox')}</div>`;
+ main.innerHTML=`<div class="splash"><div class="line brand">${logo}Nextbox</div><div class="welcomeNote">${icon('headphones',false,90)}</div><h1>¿Cómo te<br>llamamos?</h1><p>Puedes cambiar tu nombre en Perfil.</p><label class="field nameInput"><input id="nick" maxlength="28" placeholder="Tu nombre (opcional)" enterkeyhint="done"></label>${primary('begin','arrow','Entrar a Nextbox')}</div>`;
 }
 const nav={home:'Inicio',search:'Buscar',library:'Biblioteca',user:'Perfil'};
 function paintMain(html,reset){
@@ -571,7 +571,7 @@ function full(change=false){
  <div id="cover" class="${style}${state.playing?' running':''}">${artwork(t,true)+sleeve(style)}</div>
  <div class="playerInfo"><div class="line trackBar"><div class="grow"><div class="trackTitle cut">${esc(t.title)}</div>${B('artist',esc(t.artist),'artist cut')}</div>${light?'':like+I('queue','up','A continuación','',false,18)}</div>
  <div class="timeline"><canvas id="barSeek" aria-hidden="true"></canvas><input id="seek" aria-label="Posición" type="range" min="0" max="1000" step="1" value="0">
- <div class="meta"><span id="pos"></span><button id="retry" data-do="toggle" ${state.error?'':'hidden'}>Reintentar</button><span id="duration"></span></div></div>
+ <div class="meta"><span id="pos"></span>${volumeButton()}<button id="retry" data-do="toggle" ${state.error?'':'hidden'}>Reintentar</button><span id="duration"></span></div></div>
  <div class="transport">${transport()}</div></div>
  <div class="dock">${B('lyrics',icon('lyrics',false,21)+'<strong class="cut" id="verse"></strong>'+icon('expand',false,16),'lyricCard','','Letra')}
  ${(light?I('queue','list','A continuación'):'')+I('looks','custom','Personalizar')+I('eq','eq','Sonido')+I('playback','tune','Reproducción')}</div></div>`;
@@ -874,7 +874,7 @@ function menu(t,index=-1){
 function toggleLike(t){
  if(!t)return;
  if(fav(t)){db.likes=db.likes.filter(s=>s.id!==t.id);$('#loveCat').hidden=true}else {db.likes.unshift(t);celebrate()}
- save();
+ save();syncVoiceIndex();
  if(page()?.key==='likes'||(tab==='home'&&!page()&&player.hidden))draw();
  if(!player.hidden&&current()?.id===t.id){
   const btn=$('#player [data-do=likeNow]');
@@ -972,7 +972,7 @@ const presets={Plano:[0,0,0,0,0],Graves:[6,4,0,1,2],Voces:[-2,1,4,3,0],Rock:[5,2
 function sound(){
  const fx=db.fx;
  const slider=(s,key,v,min,max,unit)=>`<label><div class="meta"><b>${s}</b><span id="v${key}">${v}${unit}</span></div><input type="range" data-eq="${key}" aria-label="${s}" min="${min}" max="${max}" value="${v}" style="--progress:${100*(v-min)/(max-min)}%"></label>`;
- show('eq','Sonido',action('fxOn','eq',fx.on?'Efectos activados':'Efectos desactivados')+pulseGraph()+
+ show('eq','Sonido',action('volumePanel','headphones','Volumen de Nextbox','',volumeLabel())+action('fxOn','eq',fx.on?'Efectos activados':'Efectos desactivados')+pulseGraph()+
  `<div class="choices">${Object.keys(presets).map(s=>choice('preset',s,s,false)).join('')}</div>`+
  fx.bands.map((v,i)=>slider(['60 Hz','230 Hz','910 Hz','3,6 kHz','14 kHz'][i],i,v,-12,12,' dB')).join('')+
  slider('Refuerzo de graves','bass',fx.bass,0,1000,'')+slider('Espacio estéreo','space',fx.space,0,1000,'')+
@@ -980,7 +980,7 @@ function sound(){
 }
 function playback(){
  show('playback','Reproducción',section('Velocidad')+`<div class="buttons">${[.75,1,1.25,1.5,2].map(v=>choice('speed',v+'×',v,state.speed===v)).join('')}</div>`+
- section('Calidad de audio')+'<div class="choices">'+choice('quality','Automática','auto',!state.low&&state.automatic!==false)+choice('quality','Máxima','high',!state.low&&state.automatic===false)+choice('quality','Ahorro','low',!!state.low)+'</div><p class="sub">Se aplica al abrir una pista. Automática reduce la calidad si la conexión es lenta o se atasca.</p>'+action('mobileWarm','headphones','Precarga con datos móviles','',state.low?'Suspendida en modo ahorro':state.mobileWarm?'Activada · hasta 96 KB de audio por pista':'Desactivada')+action('silence','eq','Omitir silencios','',state.skipSilence?'Activado':'Desactivado')+
+ action('cachePanel','library','Caché de reproducción','',cacheSummary())+section('Calidad de audio')+'<div class="choices">'+choice('quality','Automática','auto',!state.low&&state.automatic!==false)+choice('quality','Máxima','high',!state.low&&state.automatic===false)+choice('quality','Ahorro','low',!!state.low)+'</div><p class="sub">Se aplica al abrir una pista. Automática reduce la calidad si la conexión es lenta o se atasca.</p>'+action('mobileWarm','headphones','Precarga con datos móviles','',state.low?'Suspendida en modo ahorro':state.mobileWarm?'Activada · hasta 192 KB por pista · 3 próximas':'Desactivada')+action('silence','eq','Omitir silencios','',state.skipSilence?'Activado':'Desactivado')+
  section('Resolución de vídeo')+`<div class="choices">${[360,720,1080].map(h=>choice('height',h+'p',h,(state.height||720)===h)).join('')}</div><p class="sub">Se usa la resolución disponible más cercana. El ahorro de datos da prioridad a 360p.</p>`+action('sleep','moon','Temporizador')+action('output','tune','Ajustes de sonido de Android'));
 }
 function timer(){
@@ -1031,11 +1031,11 @@ function showTransfer(v){
 function download(tracks){
  batch=tracks.filter(t=>t.id.startsWith('https://')&&!library.some(s=>s.id===t.id));
  if(!batch.length)return toast('No hay canciones nuevas para descargar');
- show('rights','Guardar sin conexión',`<p class="sub">Guarda solo música que tengas autorización para descargar. Se guardarán hasta ${batch.length} pistas en el almacenamiento privado de NyxBox. Mantén la app abierta hasta que terminen.</p><br>`+primary('confirmDownload','download','Descargar'));
+ show('rights','Guardar sin conexión',`<p class="sub">Guarda solo música que tengas autorización para descargar. Se guardarán hasta ${batch.length} pistas en el almacenamiento privado de Nextbox. Mantén la app abierta hasta que terminen.</p><br>`+primary('confirmDownload','download','Descargar'));
 }
 function dataView(){
  let size=library.reduce((s,t)=>s+(t.bytes||0),0);
- show('data','Biblioteca y datos',action('list','download','Descargas','offline',(size/1048576).toFixed(1)+' MB')+action('export','upload','Exportar copia JSON')+action('restore','download','Importar copia JSON')+action('clearHistory','trash','Borrar historial reciente')+'<p class="sub">La copia incluye listas, favoritos, letras y preferencias. Los audios y permisos de archivos se gestionan en el dispositivo.</p>');
+ show('data','Biblioteca y datos',action('cachePanel','music','Caché de reproducción','',cacheSummary())+action('list','download','Descargas','offline',(size/1048576).toFixed(1)+' MB')+action('export','upload','Exportar copia JSON')+action('restore','download','Importar copia JSON')+action('clearHistory','trash','Borrar historial reciente')+'<p class="sub">La copia incluye listas, favoritos, letras y preferencias. Los audios y permisos de archivos se gestionan en el dispositivo.</p>');
 }
 function restore(doc){
  try{
@@ -1061,8 +1061,8 @@ function restore(doc){
   if(Object.prototype.hasOwnProperty.call(skins,r.data.style))db.style=r.data.style;
   for(let k of ['dynamic','motion','blur'])if(typeof r.data[k]==='boolean')db[k]=r.data[k];
   if(Object.prototype.hasOwnProperty.call(providers,r.data.src))db.src=r.data.src;
-  save();close();navigate('library');toast('Copia combinada con tu biblioteca');
- }catch{toast('Selecciona una copia JSON de NyxBox')}
+  save();syncVoiceIndex();close();navigate('library');toast('Copia combinada con tu biblioteca');
+ }catch{toast('Selecciona una copia JSON de Nextbox')}
 }
 
 
@@ -1365,7 +1365,7 @@ function importView(status=''){
  show('importList','Importar playlist',platforms+`<label class="field">${icon('link')}<input type="url" id="url" placeholder="https://…" autocomplete="off"></label><p class="sub">${esc(status)}</p>`+primary('openList','link','Importar'))
 }
 const newActions={
- inbox(){show('inbox','Notificaciones',empty('moon','Estás al día'))},
+ inbox(){readInbox();send('newsRefresh')},
  choosePicture(id){send('pick',{type:7,id})},
  resetImage(){delete db.lists[page().pl].image;save();close();draw()},
  floatControl(){send('bubble',{on:!state.bubble})},
@@ -1497,7 +1497,7 @@ const commands={
  genre(value){clipTarget='';if(db.src==='local')db.src='yt';kind='song';q=value;navigate('search');$('#query').blur();searchNow(value)},
  localSearch(){clipTarget='';q='';db.src='local';navigate('search');$('#query').focus()},
  submit(){searchNow($('#query').value);$('#query').blur()},
- provider(v){clipTarget='';db.src=v;kind='song';save();close();draw();if(q)searchNow()},
+ provider(v){clipTarget='';db.src=v;kind='song';save();syncVoiceIndex();close();draw();if(q)searchNow()},
  kind(v){kind=v;if(!videoSearch())clipTarget='';searchNow()},
  retryCollection(){let p=page();p.failed=false;p.busy=true;p.token=++token;draw();send(p.station?'station':'collection',{token,id:p.cover.id,name:p.name,browse:p.cover.browse,videoId:videoKey(p.cover),artist:p.cover.kind==='artist'})},
  like(){close();toggleLike(modalSong)},likeNow(){toggleLike(current())},
@@ -1544,7 +1544,7 @@ const commands={
  download:()=>download([modalSong]),downloadList:()=>download(visibleTracks),
  retryDownload(id){const f=transfers.get(id);if(f?.status==='failed')send('download',{song:f.song})},
  confirmDownload(){batch.forEach(song=>send('download',{song}));toast('Descargas en cola · '+batch.length);batch=[];close()},
- forget(){show('forget','¿Quitar de este dispositivo?',primary('confirmForget','trash','Quitar de NyxBox'))},
+ forget(){show('forget','¿Quitar de este dispositivo?',primary('confirmForget','trash','Quitar de Nextbox'))},
  confirmForget(){send('forget',{id:modalSong.id});close()},
  audioOnly(){if(state.video)send('video')},videoOnly(){if(!state.video)send('video')},
  video(){close();send('video');full()},
@@ -1571,7 +1571,8 @@ const commands={
  mobileWarm(){if(state.low)return toast('Cambia la calidad para permitir la precarga');state.mobileWarm=!state.mobileWarm;send('mobileWarm');playback()},
  setSleep(v){send('sleep',{i:+v});close();toast(+v?'Temporizador activado':'Temporizador desactivado')},
  stats(){send('stats');statistics()},period:statistics,
- about(){show('about','NyxBox 1.9.1','<p class="sub">Reproductor independiente para Android. Las recomendaciones de Inicio provienen del catálogo público de YouTube Music para Ecuador. Usa AndroidX Media3, NewPipe Extractor, Kokoro, Vosk, LRCLIB, Unison y lyrics.ovh. La disponibilidad del catálogo depende de cada servicio.</p>'+action('repo','link','Código y créditos en GitHub'))},
+ about(){show('about','Nextbox 2.0.0','<p class="sub">Reproductor independiente para Android. Las recomendaciones de Inicio provienen del catálogo público de YouTube Music para Ecuador. Usa AndroidX Media3, NewPipe Extractor, Kokoro, Vosk, LRCLIB, Unison y lyrics.ovh. La disponibilidad del catálogo depende de cada servicio.</p>'+action('licenses','library','Licencias y atribuciones')+action('repo','link','Código y créditos en GitHub'))},
+ licenses:()=>send('open',{url:'https://github.com/Box-Hibi/NyxBox/blob/main/CREDITOS.md'}),
  repo:()=>send('open',{url:'https://github.com/Box-Hibi/NyxBox'})
 };
 document.addEventListener('click',e=>{
@@ -1690,7 +1691,7 @@ function receive(name,v){
  if(name==='feed')v.data?.forEach(g=>polish(g.items));
  if(['search','collection','station'].includes(name))polish(v.data?.tracks||v.data);
  if(name==='inset'){document.documentElement.style.setProperty('--safe',v+'px');return}
- if(name==='ready'){connected=true;getFeed();return}
+ if(name==='ready'){connected=true;syncVoiceIndex();getFeed();return}
  if((name==='feed'||name==='collection')&&requests.has(v.token))return feedAnswer(v);
  if(name==='transfer')return showTransfer(v);
  if(name==='toast')return toast(v);
@@ -1700,7 +1701,7 @@ function receive(name,v){
   if(tab==='library'||page()?.key||tab==='home'&&!page()&&player.hidden)draw();return}
  if(name==='state'){
   const priorTrack=current(),before=priorTrack?.id,old=state;
-  state=v;if(v.queue){if(drag)endDrag(false);queue=v.queue;}clockStamp=performance.now();if(old.bubble!==v.bubble&&tab==='user'&&!page())draw();
+  state=v;refreshMixer();if(v.queue){if(drag)endDrag(false);queue=v.queue;}clockStamp=performance.now();if(old.bubble!==v.bubble&&tab==='user'&&!page())draw();
   const t=current(),changed=t?.id!==before||t?.cover!==priorTrack?.cover||t?.title!==priorTrack?.title||t?.artist!==priorTrack?.artist;if(changed||old.tint!==v.tint)document.documentElement.style.setProperty('--accent',accent());
   if(changed)bins=[];if(changed){if(t?.id!==before)externalClock=null;warmCovers();shareWords()}
   if(v.video&&(old.videoReady!==v.videoReady||old.aspect!==v.aspect)){

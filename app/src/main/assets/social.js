@@ -1,5 +1,5 @@
 'use strict';
-let discordProfile={},themes16=[],pendingTheme,sharedSelection;
+let themes16=[],pendingTheme,sharedSelection;
 const communitySeed={"version":1,"themes":[{"format":"nyx-theme-1","name":"Órbita","theme":"#a897ff","style":"immersive","lineStyle":"wave","shape":"glass","backdrop":"art"},{"format":"nyx-theme-1","name":"Menta","theme":"#65edbd","style":"classic","lineStyle":"bars","shape":"circle","backdrop":"black"},{"format":"nyx-theme-1","name":"Cereza","theme":"#ff729d","style":"vinyl","lineStyle":"light","shape":"pill","backdrop":"tint"},{"format":"nyx-theme-1","name":"Polar","theme":"#83caff","style":"poster","lineStyle":"steps","shape":"squircle","backdrop":"art"}]};
 const pulseMotion=`<svg class="ears" viewBox="532 186 472 472" aria-hidden="true">
  <path fill="#ff4a08" d="M865 304L924 289 931 320 917 370 897 366Z"/>
@@ -94,7 +94,7 @@ function stationPlayer(t,open){
   <div class="playerInfo">
    <div class="line trackBar"><div class="grow"><div class="trackTitle cut">${esc(t.title)}</div>${B('artist',esc(t.artist),'artist cut')}</div></div>
    <div class="timeline"><canvas id="barSeek" aria-hidden="true"></canvas><input id="seek" aria-label="${tr('Posición','Position')}" type="range" min="0" max="1000" step="1" value="0">
-    <div class="meta"><span id="pos"></span><button id="retry" data-do="toggle" ${state.error?'':'hidden'}>${tr('Reintentar','Retry')}</button><span id="duration"></span></div></div>
+    <div class="meta"><span id="pos"></span>${volumeButton()}<button id="retry" data-do="toggle" ${state.error?'':'hidden'}>${tr('Reintentar','Retry')}</button><span id="duration"></span></div></div>
    <div class="transport">${stationControls()}</div>
   </div>
   <div class="dock"><div class="requestBar">${micButton('djMic')}
@@ -130,7 +130,7 @@ function hibiPanel(){
  if(modelState!==language()+'-loading')send('micModel',{djLang:language()})
 }
 function languagePanel(){
- show('locale',tr('Idiomas','Languages'),'<h3>NyxBox</h3>'+languageOptions('appLanguage',db.uiLang||'es')+'<h3>DJ Hibi</h3>'+languageOptions('djLanguage',language()))
+ show('locale',tr('Idiomas','Languages'),'<h3>Nextbox</h3>'+languageOptions('appLanguage',db.uiLang||'es')+'<h3>DJ Hibi</h3>'+languageOptions('djLanguage',language()))
 }
 function leaveHibi(){send('leaveHibi')}
 function hibiContext(t,segue=false){
@@ -152,15 +152,6 @@ function requestHibi(query='',preview=false){
  if(status)status.textContent=tr('Preparando…','Getting ready…');
  send('hibi',{query,...prefs,current:current()?.id||'',recent:db.history.slice(0,16).map(t=>t.id),cues,songs:preview?songs.slice(0,1):songs,provider:db.src,online:navigator.onLine!==false,preview})
 }
-function communityView(){
- const p=discordProfile;
- show('community','Comunidad',`<div class="discordCard"><strong>Discord</strong><p>${esc(p.name||'NyxBox · Comunidad')}</p>${primary('server','link','Entrar al servidor')}</div>`+
- (p.configured?(p.name?action('unlink','close','Desvincular cuenta'):action('connect','user','Vincular Discord'))+
- action('presence','music','Rich Presence','',p.presence?'Compartiendo tu canción · Toca para ocultar':'Compartir título y artista en Discord'):
- '<p class="sub">Inicio de sesión y Rich Presence pendientes de configuración.</p>')+
- section('Personaliza NyxBox')+action('themeHub','custom','Temas de la comunidad')+action('sendTheme','share','Compartir mi tema')+
- action('openJson','download','Abrir playlist o tema JSON')+action('themeRepo','link','Publicar un tema en GitHub'))
-}
 function exportTrack(t){
  if(!t||t.kind!=='song'||!/^https:\/\/([\w.-]+\.)?(youtube\.com|youtu\.be|soundcloud\.com|bandcamp\.com)\//i.test(t.id)||t.id.length>1500)return null;
  const id=new URL(t.id);if(id.username||id.password||id.port)return null;
@@ -176,7 +167,7 @@ function packPlaylist(name,tracks){
 }
 function sharePanel(name,summary){
  show('sharing','Compartir',`<h2>${esc(name)}</h2><p class="sub">${esc(summary)}</p>`+
- action('jsonOut','share','Enviar JSON por Discord','discord')+action('jsonOut','link','Compartir JSON en otra app','other')+
+ action('jsonOut','share','Compartir archivo JSON')+
  (sharedSelection.tracks?.length===1?action('songLink','music','Enviar enlace de la canción'):''))
 }
 function receiveJson(doc){
@@ -202,7 +193,7 @@ function themeGallery(data){
  if(dialog!=='themes')return;
  const received=Array.isArray(data?.themes)?data.themes.slice(0,60).filter(validTheme):[];
  themes16=received.length?received:communitySeed.themes;
- show('themes','Temas',`<p class="sub">${received.length?'Catálogo de GitHub':'Colección incluida · sin conexión al catálogo'}</p><div class="themeGrid">${themes16.map((t,i)=>B('preview16',`<i style="background:${t.theme}">${icon('play',true,23)}</i><strong>${esc(t.name)}</strong><small>${esc(skins[t.style])}</small>`,'tile16',i)).join('')}</div>`+action('themeRepo','link','Enviar un tema'))
+ show('themes','Temas',`<p class="sub">${received.length?'Catálogo de GitHub':'Colección incluida'}</p><div class="themeGrid">${themes16.map((t,i)=>B('preview16',`<i style="background:${t.theme}">${icon('play',true,23)}</i><strong>${esc(t.name)}</strong><small>${esc(skins[t.style])}</small>`,'tile16',i)).join('')}</div>`+action('sendTheme','share','Compartir mi tema'))
 }
 function previewTheme(t){
  if(!validTheme(t))return;
@@ -210,6 +201,9 @@ function previewTheme(t){
  show('preview16',t.name,`<div class="themeDemo" style="--accent:${t.theme}">${styleScene(current()||db.history[0],t.style,skins[t.style])}</div>`+primary('apply16','check','Guardar y aplicar'))
 }
 function socialEvent(name,v){
+ if(name==='mixer'){state.mix=v;refreshMixer();if(dialog==='volume'&&!document.activeElement?.dataset?.gain)volumePanel();return true}
+ if(name==='openInbox'){readInbox();return true}
+ if(name==='news'){bulletins=v;if(dialog==='inbox')readInbox();document.querySelectorAll('[data-do=inbox]').forEach(el=>el.classList.toggle('unread',hasNews()));return true}
  if(name==='hibiAir'){setAir(v);return true}
  if(name==='hibiListening'){
   if(!stationVisible())return true;
@@ -235,13 +229,22 @@ function socialEvent(name,v){
   if(v.endsWith('-error'))toast(tr('No se pudo instalar el idioma. Vuelve a intentarlo.','Download failed. Please retry.'));
   return true
  }
- if(name==='profileLink'){discordProfile=v;if(dialog==='community')communityView();return true}
  if(name==='themes'){themeGallery(v);return true}
  if(name==='receivedJson'){receiveJson(v);return true}
  if(name==='picture'&&v.id==='hibi'){if(profilePic(v.url)){db.hibiImage=v.url;save();hibiPanel();const b=$('.djKey');if(b)b.innerHTML=hibiImage()}return true}
  return false
 }
 const socialActions={
+ volumePanel,cachePanel,
+ mixGame(){send('mix',{game:!state.mix?.game})},
+ mixKeys(){send('mix',{keys:!state.mix?.keys})},
+ cacheSize(v){state.cacheMB=+v;send('cacheSettings',{size:+v});cachePanel()},
+ keepPast(v){state.keepPast=+v;send('cacheSettings',{past:+v});cachePanel()},
+ emptyCache(){show('emptyCache','¿Vaciar caché de reproducción?','<p class="sub">Tus descargas, playlists y favoritos se conservan.</p>'+primary('eraseAudio','trash','Vaciar caché'))},
+ eraseAudio(){send('clearCache');close()},
+ newsOpt(){send('newsOpt',{enabled:!bulletins.alerts})},
+ patchOpt(){send('patchOpt',{enabled:!bulletins.patches})},
+ updateNow(){send('updateNow')},
  dj:startStation,djSetup:hibiPanel,djMix:()=>requestHibi(),
  djCancel(){starting=false;send('cancelHibi')},
  radioSave:()=>download([current()]),
@@ -266,16 +269,60 @@ const socialActions={
   if(dialog==='locale')languagePanel();else hibiPanel()
  },
  djAsk(){const el=$('#djPrompt'),q=el.value.trim();if(q){el.blur();el.value='';requestHibi(q)}else el.focus()},
- community:communityView,server:()=>send('community',{target:'server'}),themeRepo:()=>send('community',{target:'repo'}),
- connect:()=>send('discordLogin'),unlink:()=>send('discordLogout'),presence:()=>send('presence',{enable:!discordProfile.presence}),
- openJson:()=>send('pick',{type:8}),jsonOut:dest=>send('jsonShare',{data:sharedSelection,discord:dest==='discord'}),
+ openJson:()=>send('pick',{type:8}),jsonOut:()=>send('jsonShare',{data:sharedSelection}),
  sharePlaylist(){const pl=db.lists[page().pl];packPlaylist(pl.name,pl.tracks)},
  share(){packPlaylist(modalSong.title,[modalSong])},
  songLink(){const t=sharedSelection.tracks[0];send('share',{text:t.title+' — '+t.artist+'\n'+t.id})},
- themeHub(){show('themes','Temas',shimmer(2));send('themes')},
+ themeHub(){show('themes','Temas','');themeGallery({})},
  sendTheme(){sharedSelection=stripTheme({...db,name:'Mi tema'});sharePanel('Mi tema','Color, fondo, botones y reproductor')},
  preview16(i){previewTheme(themes16[i])},
  apply16(){if(!validTheme(pendingTheme))return;
   for(const k of ['theme','style','lineStyle','shape','backdrop'])db[k]=pendingTheme[k];
   db.colorMode='manual';db.dynamic=db.backdrop==='art';save();apply();close();draw();if(!player.hidden)full();toast('Tema guardado')}
 };
+
+function syncVoiceIndex(){
+ send('voiceIndex',{src:db.src,likes:db.likes.slice(0,300).map(({id,title,artist,cover,kind})=>({id,title,artist,cover,kind}))})
+}
+function volumeLabel(){return (state.mix?.game?tr('Juego · ','Game · '):'')+(state.mix?.level??100)+' %'}
+function volumeButton(){return B('volumePanel',icon('headphones',false,15)+'<span>'+volumeLabel()+'</span>','appVolume','',tr('Volumen de Nextbox','Nextbox volume'))}
+function refreshMixer(){
+ const el=$('.appVolume span');if(el&&el.textContent!==volumeLabel())el.textContent=volumeLabel();
+ const size=$('#cacheUsed');if(size)size.textContent=cacheSummary()
+}
+function volumePanel(){
+ const m=state.mix||{level:100,bed:11};
+ const range=(k,name,max)=>`<label class="gain"><span class="meta"><b>${name}</b><output>${m[k]} %</output></span><input type="range" aria-label="${name}" data-gain="${k}" min="0" max="${max}" value="${m[k]}" style="--progress:${m[k]*100/max}%"></label>`;
+ show('volume',tr('Volumen de Nextbox','Nextbox volume'),range('level',m.game?tr('Juego','Game'):tr('Música','Music'),100)+
+ '<p class="sub">'+tr('Ajusta la música sin cambiar el volumen del juego. Cada modo recuerda su nivel.','Adjust music separately from your game. Each mode remembers its level.')+'</p>'+
+ action('mixGame',m.game?'check':'headphones',tr('Modo Juego','Game mode'),'',m.game?tr('Activado','On'):tr('Desactivado','Off'))+
+ action('mixKeys',m.keys?'check':'tune',tr('Botones de volumen','Volume keys'),'',m.keys?tr('Solo la música mientras usas Nextbox','Music only while using Nextbox'):tr('Volumen del sistema','System volume'))+
+ section('DJ Hibi')+range('bed',tr('Música mientras habla','Music under speech'),55))
+}
+document.addEventListener('input',({target:t})=>{
+ const key=t.dataset.gain;if(!['level','bed'].includes(key))return;
+ t.previousElementSibling.querySelector('output').value=t.value+' %';
+ t.style.setProperty('--progress',100*t.value/t.max+'%');send('mix',{[key]:+t.value})
+});
+function mbLabel(v){return v>=1024?(v/1024)+' GB':v+' MB'}
+function cacheSummary(){return ((state.cacheBytes||0)/1048576).toFixed(1)+' MB / '+mbLabel(state.cacheMB||512)}
+function cachePanel(){
+ const picker=(cmd,values,selected,label)=>'<div class="choices cacheOptions">'+values.map(n=>choice(cmd,label(n),n,n===selected)).join('')+'</div>';
+ show('cache','Caché de reproducción','<strong id="cacheUsed">'+cacheSummary()+'</strong>'+
+ '<p class="sub">Primero se carga la canción actual. Si hay margen, se preparan hasta tres más. Los fragmentos guardados ayudan cuando se corta la conexión. Usa Descargas para escuchar pistas completas sin red.</p>'+
+ section('Canciones anteriores')+picker('keepPast',[0,1,3,5,10,15,25],state.keepPast??5,String)+
+ section('Espacio máximo')+picker('cacheSize',[64,128,256,512,1024,2048,3072,4096,5120],state.cacheMB||512,mbLabel)+
+ action('playback','tune','Precarga con datos móviles','',state.low?'Suspendida en modo ahorro':state.mobileWarm?'Activada':'Desactivada')+action('emptyCache','trash','Vaciar caché'))
+}
+let bulletins={items:[]};
+function hasNews(){return bulletins.items.some(n=>n.id&&!db.readNews?.includes(n.id))||!!bulletins.ready}
+function readInbox(){
+ const news=bulletins.items;
+ db.readNews=news.map(n=>n.id);save();
+ document.querySelectorAll('[data-do=inbox]').forEach(el=>el.classList.toggle('unread',hasNews()));
+ show('inbox',tr('Notificaciones','Notifications'),
+ action('newsOpt',bulletins.alerts?'check':'moon','Avisos en el teléfono','',bulletins.alerts?(bulletins.push?'Activados · Firebase':'Activados · revisión periódica'):'Desactivados')+
+ (bulletins.official?action('patchOpt',bulletins.patches?'check':'download','Parches automáticos','',bulletins.patches?'Descargar por Wi-Fi · tú decides cuándo instalar':'Desactivados'):'')+
+ (bulletins.update?primary('updateNow','download',(bulletins.ready?'Instalar ':'Descargar ')+bulletins.update):'')+
+ section('Novedades')+(news.length?news.map(n=>`<article class="notice"><small>${esc(n.date||'')}</small><h3>${esc(n.title)}</h3><p>${esc(n.body)}</p></article>`).join(''):empty('moon','Estás al día')))
+}
