@@ -1,8 +1,17 @@
-# NyxBox 1.5.0
+# NyxBox 1.6.0
 
 Reproductor para Android con interfaz en español, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. NyxBox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
 
 [Mapa de pantallas y comparación con Mochy](docs/EXPERIENCIA.md) · [Pruebas y limitaciones](docs/PRUEBAS.md) · [Licencia](LICENSE)
+
+## Novedades de la 1.6.0
+
+- **DJ Hibi** se abre con el gato de los auriculares en el reproductor. Al tocarlo, saluda y reproduce una elección. También puedes entrar en **Perfil → DJ Hibi** para escribir «pasa a la siguiente canción» o cambiar su imagen sin iniciar una recomendación.
+- El teléfono ordena las canciones disponibles según artistas, favoritos, tiempo de escucha e historial. Da prioridad a la biblioteca local y penaliza las repeticiones recientes. La elección sustituye la cola actual por una canción. Sin conexión, añade primero archivos del teléfono.
+- Cactus Compute Needle3 interpreta órdenes escritas y selecciona una herramienta del reproductor. El saludo en español lo sintetiza Kokoro-82M con la voz Dora. No se envían nombres, órdenes ni historial a un servicio de IA. La primera síntesis puede tardar y se guarda en caché. Si falla el motor de voz, continúa la reproducción. No se necesita micrófono.
+- **MediaSession** permite el control de la reproducción desde Android y clientes compatibles. Los controladores de otras aplicaciones tienen restricciones para modificar la cola, el volumen y la superficie de vídeo.
+- **Compartir** en una canción o en las opciones de una playlist genera un JSON con enlaces y metadatos. Se omiten los archivos locales. Elige Discord u otra aplicación y decide dónde enviarlo. Para recibirlo, descarga el archivo y abre **Perfil → Comunidad → Abrir playlist o tema JSON**. Las copias completas de la biblioteca son privadas y deben mantenerse separadas.
+- **Perfil → Comunidad** abre el [servidor de Discord](https://discord.gg/4eFGkYukW4) y el [catálogo de temas](themes/README.md). La galería funciona sin cuenta. La vinculación de perfil y Rich Presence están desactivadas en esta APK. Consulta [el estado de la integración](docs/COMUNIDAD.md).
 
 ## Novedades de la 1.5.0
 
@@ -61,15 +70,16 @@ En **Biblioteca → Importar playlist**, pega la dirección pública de una cole
 
 ## Compilar
 
-Usa JDK 21, Android SDK 37 y Build Tools 36.0.0. Se incluye el wrapper de Gradle 9.7.1. Android Studio puede crear el archivo local.properties o puedes configurar ANDROID_HOME. La primera compilación requiere acceso a Google Maven, Maven Central y JitPack.
+Usa JDK 21, Android SDK 37 y Build Tools 36.0.0. Se incluye el wrapper de Gradle 9.7.1. Android Studio puede crear el archivo local.properties o puedes configurar ANDROID_HOME. Instala Node.js 20 o posterior y el NDK 27.0.12077973. Define ANDROID_HOME o ANDROID_NDK_HOME para localizar el NDK. La primera preparación descarga componentes de Maven Central, Hugging Face y GitHub, comprueba SHA-256 y compila la interfaz nativa para arm64-v8a y armeabi-v7a. Gradle también necesita Google Maven y JitPack. Los archivos de app/local quedan fuera de Git.
 
 ```sh
 git clone https://github.com/Box-Hibi/NyxBox.git
 cd NyxBox
+node tools/prepare.mjs
 ./gradlew :app:assembleDebug
 ```
 
-En Windows ejecuta `gradlew.bat :app:assembleDebug`. El instalador se genera en `app/build/outputs/apk/debug/app-debug.apk`. El mínimo declarado es Android 8.0 (API 26). Usa una versión actualizada de Android System WebView. La firma de prueba pertenece al equipo de compilación. Si cambias la clave de firma, Android exigirá desinstalar la versión anterior para instalar otra con el mismo identificador. Exporta tu biblioteca antes.
+En Windows, después del paso de Node, ejecuta `gradlew.bat :app:assembleDebug`. El instalador se genera en `app/build/outputs/apk/debug/app-debug.apk`. El mínimo declarado es Android 8.0 (API 26). Usa una versión actualizada de Android System WebView. La firma de prueba pertenece al equipo de compilación. Si cambias la clave de firma, Android exigirá desinstalar la versión anterior para instalar otra con el mismo identificador. Exporta tu biblioteca antes.
 
 ## Arquitectura
 
@@ -77,6 +87,8 @@ En Windows ejecuta `gradlew.bat :app:assembleDebug`. El instalador se genera en 
 | --- | --- |
 | MainActivity | WebView con recursos locales, selector de documentos, gestión de ventanas, mensajes entre interfaz y servicio y superficie de vídeo. |
 | Deck | Servicio Media3, ExoPlayer, cola, sesión, efectos, descargas en serie y registro de escucha. |
+| Hibi y Dora | Interpretación de órdenes, control del volumen durante el saludo y síntesis local con ONNX Runtime. |
+| Community y ShareFile | Catálogo público, flujos de Discord y archivos JSON de solo lectura. |
 | MusicFeed | Lectura de secciones públicas, colecciones y radio de YouTube Music. |
 | Catalog | Búsqueda de metadatos, resolución temporal de transmisiones y consulta de letras. |
 | Vault | Archivos elegidos con el selector de Android, arte local, descargas y limpieza de las pistas de demostración de versiones anteriores. |
@@ -88,5 +100,7 @@ En Windows ejecuta `gradlew.bat :app:assembleDebug`. El instalador se genera en 
 NyxBox consulta el catálogo web sin iniciar sesión mediante una integración no oficial. No admite sincronización de cuentas. Usa el estado de la conexión para limitar la precarga. La caché es temporal y las descargas son independientes. Al cargar Inicio, buscar o reproducir en línea se contacta al proveedor elegido y a sus servidores de contenido. Las carátulas remotas también requieren conexión. La consulta de letras comparte con LRCLIB el título, el artista y la duración. Las copias JSON pueden contener rutas de documentos, datos de la biblioteca y letras. Guárdalas en un lugar privado. No se incluyen claves de servicios ni de firma en este repositorio.
 
 El ícono, el trazado inicial y los estados animados del gato adaptan los vectores proporcionados por el responsable del proyecto. La navegación se inspira en [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. La app utiliza [AndroidX Media3](https://github.com/androidx/media), [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.1) y [LRCLIB](https://lrclib.net/). No hay afiliación con estos proyectos ni con las plataformas musicales. Respeta las condiciones de cada proveedor y los permisos de los titulares de la música.
+
+Los modelos locales son [Needle3](https://huggingface.co/Cactus-Compute/needle3) de Cactus Compute y [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) de hexgrad con [pesos ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX). El archivo tools/prepare.mjs documenta los componentes, versiones y sumas de comprobación.
 
 El código se distribuye bajo la licencia GNU GPL v3 incluida en el repositorio. Las dependencias conservan sus respectivas licencias.

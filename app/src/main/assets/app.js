@@ -324,9 +324,9 @@ function user(){
  const top=popular(),mins=Math.floor(top.reduce((a,t)=>a+t.seconds,0)/60);
  return head('Perfil',I('rename','edit','Editar nombre'))+`<div class="profile"><button class="avatar" data-do="avatar" aria-label="Cambiar foto">${avatar()}</button>${title(trimmedName(),'Mi perfil')}</div>
  <div class="rec"><span class="eyebrow">Tu actividad</span><div class="stats"><span><b>${mins}</b><small>minutos</small></span><span><b>${top.length}</b><small>canciones</small></span><span><b>${db.likes.length}</b><small>favoritas</small></span></div>${action('stats','bars','Ver estadísticas')}</div>`+
- section('Preferencias')+action('looks','star','Apariencia','','Colores, portada y movimiento',true)+action('eq','eq','Sonido','','Ecualizador y efectos',true)+
+ section('NyxBox')+action('djSetup','headphones','DJ Hibi','','Recomendaciones y órdenes locales',true)+action('community','link','Comunidad','','Discord, temas y playlists',true)+section('Preferencias')+action('looks','star','Apariencia','','Colores, portada y movimiento',true)+action('eq','eq','Sonido','','Ecualizador y efectos',true)+
  action('floatControl','expand','Control flotante','',state.bubble?'Activado · Toca para desactivar':'Mostrar el gato sobre otras aplicaciones',true)+ action('playback','headphones','Reproducción','','Velocidad, calidad y temporizador',true)+action('source','search','Búsqueda','','Catálogo y música guardada',true)+
- action('data','library','Datos y almacenamiento','','Copias de seguridad y descargas',true)+action('about','moon','Acerca de NyxBox','','Versión 1.5.0',true);
+ action('data','library','Datos y almacenamiento','','Copias de seguridad y descargas',true)+action('about','moon','Acerca de NyxBox','','Versión 1.6.0',true);
 }
 function welcome(){
  $('footer').hidden=true;
@@ -522,7 +522,7 @@ function full(change=false){
  posterTicket++;player.classList.toggle('hasHalo',!!state.video&&db.videoHalo!==false); const oldPoster=$('#cover img');
  player.dataset.style=style;player.classList.toggle('ready',!!state.videoReady);player.classList.toggle('cinema',!!db.cinema);player.style.setProperty('--ratio',Math.max(1.4,state.aspect||16/9));
  player.innerHTML=((db.dynamic||state.video&&db.videoHalo!==false)?artwork(t,true,'ambient'):'')+`<div class="playerBody">
- <div class="top">${I('minimize','down','Minimizar')}${`<div class="avSwitch" style="visibility:${state.video||videoCapable(t)?'visible':'hidden'}">${B('audioOnly','Canción',!state.video?'selected':'')+B('videoOnly','Vídeo',state.video?'selected':'')}</div>`}${state.video?I('screenOptions','tune','Ajustar vídeo'):I('nowMenu','more','Opciones')}</div>
+ <div class="top">${I('minimize','down','Minimizar')}${`<div class="avSwitch" style="visibility:${state.video||videoCapable(t)?'visible':'hidden'}">${B('audioOnly','Canción',!state.video?'selected':'')+B('videoOnly','Vídeo',state.video?'selected':'')}</div>`}${B('dj',hibiImage(),'djKey','','DJ Hibi')}${state.video?I('screenOptions','tune','Ajustar vídeo'):I('nowMenu','more','Opciones')}</div>
  <div id="cover" class="${style}${state.playing?' running':''}">${artwork(t,true)}</div>
  <div class="playerInfo"><div class="line trackBar"><div class="grow"><div class="trackTitle cut">${esc(t.title)}</div>${B('artist',esc(t.artist),'artist cut')}</div>${I('likeNow','heart','Favorito','',fav(t),22)+I('queue','up','A continuación','',false,18)}</div>
  <div class="timeline"><canvas id="barSeek" aria-hidden="true"></canvas><input id="seek" aria-label="Posición" type="range" min="0" max="1000" step="1" value="0">
@@ -1334,6 +1334,7 @@ function setActive(v){
 document.addEventListener('visibilitychange',()=>setActive(!document.hidden));
 
 const commands={
+ ...socialActions,
  ...pulseActions,
  loadCsv(){send('pick',{type:5})},
  csvSave(){batch=uniq(csvFound);askName('newList','Crear playlist',csvName)},
@@ -1393,7 +1394,7 @@ const commands={
   if(dialog==='rename')db.name=s;else if(dialog==='renameList')db.lists[page().pl].name=s;
   save();close();draw();
  },
- editList(){show('edit','Opciones de playlist',action('choosePicture','edit','Cambiar portada',String(page().pl))+(db.lists[page().pl].image?action('resetImage','sync','Restaurar portada automática'):'')+action('renameList','edit','Cambiar nombre')+action('pickTracks','plus','Añadir canciones')+action('downloadList','download','Descargar todas')+action('deleteList','trash','Eliminar playlist'))},
+ editList(){show('edit','Opciones de playlist',action('sharePlaylist','share','Compartir playlist')+action('choosePicture','edit','Cambiar portada',String(page().pl))+(db.lists[page().pl].image?action('resetImage','sync','Restaurar portada automática'):'')+action('renameList','edit','Cambiar nombre')+action('pickTracks','plus','Añadir canciones')+action('downloadList','download','Descargar todas')+action('deleteList','trash','Eliminar playlist'))},
  renameList(){askName('renameList','Cambiar nombre',db.lists[page().pl].name)},
  deleteList(){show('delete','¿Eliminar esta playlist?',primary('confirmDelete','trash','Eliminar playlist'))},
  confirmDelete(){db.lists.splice(page().pl,1);save();close();stack.pop();navigate('library')},
@@ -1407,7 +1408,7 @@ const commands={
  viewArtist(){const t=modalSong;close();hidePlayer();if(t.artistUrl||t.artistBrowse)remote({id:t.artistUrl||'https://music.youtube.com/channel/'+t.artistBrowse,browse:t.artistBrowse,kind:'artist',title:t.artist,cover:t.cover});else if(!t.id.startsWith('https:'))push({name:t.artist,tracks:all().filter(s=>s.artist===t.artist)});else commands.genre(t.artist)},
  radio(){const t=modalSong;if(!videoCapable(t))return commands.genre(t.artist+' '+t.title+' mix');
   const p={name:'Radio de '+t.title,cover:t,tracks:[],busy:true,token:++token,station:true};push(p);send('station',{videoId:videoKey(t),token:p.token})},
- share(){let t=modalSong;send('share',{text:t.title+' — '+t.artist+(t.id.startsWith('https:')?'\n'+t.id:'')})},
+
  platforms(){show('platforms','Abrir en otra app',action('platform','link','YouTube Music','https://music.youtube.com/search?q=')+action('platform','link','Spotify','https://open.spotify.com/search/')+action('platform','link','Apple Music','https://music.apple.com/ec/search?term='))},
  platform(base){send('open',{url:base+encodeURIComponent(modalSong.title+' '+modalSong.artist)})},
  download:()=>download([modalSong]),downloadList:()=>download(visibleTracks),
@@ -1439,7 +1440,7 @@ const commands={
  low(){state.low=!state.low;send('low');playback();toast('Se aplicará al cargar otra canción')},
  setSleep(v){send('sleep',{i:+v});close();toast(+v?'Temporizador activado':'Temporizador desactivado')},
  stats(){send('stats');statistics()},period:statistics,
- about(){show('about','NyxBox 1.5.0','<p class="sub">Reproductor independiente para Android. Las recomendaciones de Inicio provienen del catálogo público de YouTube Music para Ecuador. Usa AndroidX Media3, NewPipe Extractor y LRCLIB. La disponibilidad del catálogo depende de cada servicio.</p>'+action('repo','link','Código y créditos en GitHub'))},
+ about(){show('about','NyxBox 1.6.0','<p class="sub">Reproductor independiente para Android. Las recomendaciones de Inicio provienen del catálogo público de YouTube Music para Ecuador. Usa AndroidX Media3, NewPipe Extractor y LRCLIB. La disponibilidad del catálogo depende de cada servicio.</p>'+action('repo','link','Código y créditos en GitHub'))},
  repo:()=>send('open',{url:'https://github.com/Box-Hibi/NyxBox'})
 };
 document.addEventListener('click',e=>{
@@ -1486,7 +1487,7 @@ document.addEventListener('change',e=>{
 document.addEventListener('keydown',e=>{
  if(e.key==='Escape')goBack();
  if(e.key!=='Enter')return;
- const key={nick:'begin',name:'confirmName',query:'submit',url:'openList'}[e.target.id];
+ const key={djPrompt:'djAsk',nick:'begin',name:'confirmName',query:'submit',url:'openList'}[e.target.id];
  if(key)commands[key]();
 });
 let touch,press;
@@ -1525,6 +1526,7 @@ document.addEventListener('touchend',e=>{
  settle(el);if(el!==player)settle(player);
 },{passive:true});
 function receive(name,v){
+ if(socialEvent(name,v))return;
  if(name==='foreground')return setActive(v);
  if(name==='picture'){
   if(!profilePic(v.url))return;

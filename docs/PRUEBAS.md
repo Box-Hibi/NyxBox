@@ -1,4 +1,23 @@
-# Verificación de NyxBox 1.5.0
+# Verificación de NyxBox 1.6.0
+
+APK de prueba de 168 189 455 bytes. Identificador `io.github.boxhibi.nyxbox`, versión 7. Se compiló con Gradle y se instaló sobre la 1.5.0 en un emulador con la ABI arm64-v8a seleccionada.
+
+| Prueba | Alcance observado |
+| --- | --- |
+| Reproductor | Un MediaController se conectó por SessionToken. Se comprobaron pausa, desplazamiento y reanudación. Pasaron los casos de recuperación, orden, salto, descarga local, archivo truncado, migración, vídeo junto a audio, PCM, carátula, color, títulos y widget de letras. |
+| Motores locales | En una compilación de desarrollo de la 1.6, Cactus devolvió next_song para «pasa a la siguiente canción». Kokoro generó 186 044 bytes WAV para el saludo. El modo dj imprime resultados incluso si ocurre un error. Hay que leer la salida. |
+| Interfaz | Playwright en tres tamaños con puente Android simulado. Se ejercitaron la recomendación, las playlists JSON y la aplicación de temas. |
+| Pendiente | Prueba física en gama baja, asistentes externos reales, envío a un chat, OAuth, Rich Presence y aviso de GitHub a Discord. La síntesis por separado no comprueba el saludo completo con transición a la canción en un teléfono real. |
+
+Ejecuta `node tests/interface.cjs` con Playwright y Chromium instalados. Para instrumentación utiliza un emulador desechable porque la prueba modifica la cola y los datos de la app.
+
+```sh
+./gradlew :app:installDebug :app:installDebugAndroidTest
+adb shell am instrument -w io.github.boxhibi.nyxbox.test/io.github.boxhibi.nyxbox.PlaybackCheck
+adb shell am instrument -w -e dj true io.github.boxhibi.nyxbox.test/io.github.boxhibi.nyxbox.PlaybackCheck
+```
+
+## Historial de pruebas de la 1.5.0
 
 El APK de prueba corresponde a `io.github.boxhibi.nyxbox`, código 6, mínimo API 26 y destino API 36. Se compiló con JDK 21, SDK 37 y Gradle 9.7.1.
 

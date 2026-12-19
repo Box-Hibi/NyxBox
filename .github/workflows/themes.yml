@@ -1,0 +1,25 @@
+name: Temas de NyxBox
+on:
+  pull_request_target:
+    types: [closed]
+    branches: [main]
+    paths: ['themes/catalog.json']
+permissions: {}
+jobs:
+  announce:
+    if: github.event.pull_request.merged == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Avisar al canal de temas
+        env:
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          if [ -z "$WEBHOOK" ]; then exit 0; fi
+          case "$WEBHOOK" in
+            https://discord.com/api/webhooks/*) ;;
+            *) exit 1 ;;
+          esac
+          curl --fail --silent --show-error --max-time 15 \
+            -H 'Content-Type: application/json' \
+            --data '{"content":"Nuevos temas en NyxBox. Abre Perfil → Comunidad → Temas de la comunidad. https://github.com/Box-Hibi/NyxBox/tree/main/themes","allowed_mentions":{"parse":[]}}' \
+            "$WEBHOOK"

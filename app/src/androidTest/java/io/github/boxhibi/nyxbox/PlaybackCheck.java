@@ -16,9 +16,10 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
     private final CountDownLatch bound=new CountDownLatch(1);
     private Deck deck;
     private static final String ID="https://www.youtube.com/watch?v=NyxTestFile";
-    private boolean live;
+    private boolean live,dj;
     @Override public void onCreate(Bundle args){
         super.onCreate(args);
+        dj=args!=null&&"true".equals(args.getString("dj"));
         live=args!=null && "true".equals(args.getString("live"));
         start();
     }
@@ -106,6 +107,18 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
         int result=Activity.RESULT_CANCELED;
         boolean attached=false;
         try{
+            if(dj){
+                StringBuilder info=new StringBuilder();
+                try{
+                    var tool=Hibi.interpret(app.getAssets(),"pasa a la siguiente canción");
+                    info.append("Cactus ").append(tool).append("\n");
+                }catch(Throwable e){info.append(e.toString()).append("\n");}
+                try{
+                    var wav=Dora.greeting(app,"Joshua",true);
+                    info.append("Kokoro WAV bytes ").append(wav.length());
+                }catch(Throwable e){info.append(android.util.Log.getStackTraceString(e));}
+                report.putString("stream",info.toString());result=Activity.RESULT_OK;return;
+            }
             if(live){
                 StringBuilder findings=new StringBuilder();
                 for(String area:new String[]{"home","charts"}){
@@ -127,6 +140,9 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 throw new AssertionError("Usa un emulador de prueba sin cola guardada.");
             attached=app.bindService(new Intent(app,Deck.class).setAction("nyx.local"),this,Context.BIND_AUTO_CREATE);
             if(!attached||!bound.await(12,TimeUnit.SECONDS))throw new AssertionError("Falta servicio");
+            var token=new androidx.media3.session.SessionToken(app,new ComponentName(app,Deck.class));
+            var connection=ui(()->new androidx.media3.session.MediaController.Builder(app,token).buildAsync());
+            var external=connection.get(12,TimeUnit.SECONDS);
             checkFeed();
             File chart=new File(app.getCacheDir(),"test-chart.json");
             if(chart.exists()){
@@ -231,10 +247,14 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             until(()->deck.recovering,"Falta reintento al saltar");
             ui(()->{deck.command("next",new JSONObject());return null;});
             until(()->deck.player.isPlaying()&&deck.current().equals(SECOND)&&deck.player.getCurrentPosition()>1200,"Salto interrumpido");
-            ui(()->{deck.player.pause();deck.player.clearMediaItems();deck.save(true);return null;});
+            ui(()->{external.pause();return null;});
+            until(()->!deck.player.getPlayWhenReady(),"MediaSession no recibió pausa");
+            ui(()->{external.seekTo(700);external.play();return null;});
+            until(()->deck.player.isPlaying(),"MediaSession no reanudó");
+            ui(()->{external.release();deck.player.pause();deck.player.clearMediaItems();deck.save(true);return null;});
             if(!app.getSharedPreferences("session",0).edit().putString("queue","[]").commit())
                 throw new AssertionError("Fallo al limpiar la cola de prueba");
-            report.putString("stream","OK: feed, offline download, truncation, migration, reorder, recovery, position, pause and skip"+
+            report.putString("stream","OK: MediaSession, feed, offline download, truncation, migration, reorder, recovery, position, pause and skip"+
                 (report.containsKey("chart")?", chart":"")+(report.containsKey("video")?", video + audio, PCM, cover + tint, title, lyrics widget":""));result=Activity.RESULT_OK;
         }catch(Throwable failure){report.putString("stream",android.util.Log.getStackTraceString(failure));}
         finally{if(attached)app.unbindService(this);finish(result,report);}

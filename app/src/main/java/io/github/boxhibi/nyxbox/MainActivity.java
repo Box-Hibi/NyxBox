@@ -22,6 +22,11 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     TextureView texture;
     CatIntro intro;
     Deck deck;
+    final Hibi hibi=new Hibi(this);
+    final Community community=new Community(this);
+    @Override protected void onNewIntent(Intent i){
+        super.onNewIntent(i);setIntent(i);community.callback(i);
+    }
     boolean ready,visible,bound;
     int topInset;
     void applyTopInset(){
@@ -64,7 +69,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         }
     };
     @Override public void onCreate(Bundle saved){
-        super.onCreate(saved);
+        super.onCreate(saved);community.callback(getIntent());
         frame=new FrameLayout(this);
         frame.setBackgroundColor(Color.BLACK);
         if(Build.VERSION.SDK_INT>=30){
@@ -138,14 +143,14 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("library",deck.vault.library());event("stats",deck.stats());event("ready",true);
+            event("library",deck.vault.library());event("stats",deck.stats());event("ready",true);community.profile();
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     @Override public void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();event("foreground",true);if(deck!=null){deck.backgroundVideo(false);deck.bubble.background(false);if(launchBubble){launchBubble=false;deck.bubble.enable(android.provider.Settings.canDrawOverlays(this));}}monitor(watching);main.removeCallbacks(tick);tick.run();}
     @Override public void onStop(){super.onStop();if(deck!=null&&!isChangingConfigurations()){deck.backgroundVideo(true);deck.bubble.background(true);}}
     @Override public void onPause(){visible=false;event("foreground",false);if(web!=null)web.onPause();monitor(watching);main.removeCallbacks(tick);super.onPause();}
     @Override public void onDestroy(){
-        ready=false;main.removeCallbacksAndMessages(null);
+        hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
         if(deck!=null){deck.ui=null;deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
         io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
@@ -175,6 +180,14 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             }else deck.bubble.enable(a.optBoolean("on"));
                         }
                         case "verseData" -> deck.verses.accept(a);
+                        case "hibi" -> hibi.request(a);
+                        case "cancelHibi" -> {hibi.finish();event("hibiStatus","Sesión cancelada");}
+                        case "jsonShare" -> community.share(a);
+                        case "themes" -> community.themes();
+                        case "community" -> community.open(a.optString("target"));
+                        case "discordLogin" -> community.login();
+                        case "discordLogout" -> community.logout();
+                        case "presence" -> community.presence(a.optBoolean("enable"));
                         case "meter" -> monitor(a.optBoolean("on"));
                         case "translate" -> translate(a);
                         case "translator" -> {
@@ -318,9 +331,9 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     }
                     main.post(()->event("toast","Copia guardada"));
                 }else{
-                    String content=Catalog.text(getContentResolver().openInputStream(data.getData()),code==2?300000:6000000);
+                    String content=Catalog.text(getContentResolver().openInputStream(data.getData()),code==2?300000:code==8?500000:6000000);
                     JSONObject doc=new JSONObject().put("text",content).put("id",lyricId);
-                    main.post(()->event(code==2?"lrc":code==5?"csv":"import",doc));
+                    main.post(()->event(code==2?"lrc":code==5?"csv":code==8?"receivedJson":"import",doc));
                 }
             }catch(Exception e){main.post(()->event("toast","No se pudo leer o guardar el archivo"));}
         });

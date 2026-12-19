@@ -38,6 +38,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     ExoPlayer player;
     MediaSession session;
     Vault vault;
+    final Presence presence=new Presence(this);
     final FloatControls bubble=new FloatControls(this);
     final VerseWidget.Sync verses=new VerseWidget.Sync(this);
     SharedPreferences prefs;
@@ -197,7 +198,17 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             .setWakeMode(C.WAKE_MODE_LOCAL).build();
         player.setSkipSilenceEnabled(prefs.getBoolean("skipSilence",false));
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        session=new MediaSession.Builder(this,player).setSessionActivity(open).build();
+        session=new MediaSession.Builder(this,player).setSessionActivity(open).setCallback(new MediaSession.Callback(){
+            @Override public MediaSession.ConnectionResult onConnect(MediaSession s,MediaSession.ControllerInfo who){
+                if(who.getUid()==android.os.Process.myUid())return MediaSession.Callback.super.onConnect(s,who);
+                var playbackOnly=MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
+                    .remove(Player.COMMAND_SET_MEDIA_ITEM).remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
+                    .remove(Player.COMMAND_SET_VIDEO_SURFACE).remove(Player.COMMAND_SET_DEVICE_VOLUME)
+                    .remove(Player.COMMAND_ADJUST_DEVICE_VOLUME).remove(Player.COMMAND_SET_VOLUME).build();
+                return new MediaSession.ConnectionResult.AcceptedResultBuilder(s)
+                    .setAvailablePlayerCommands(playbackOnly).build();
+            }
+        }).build();
         addSession(session);
         try{
             JSONArray list=new JSONArray(prefs.getString("queue","[]"));
@@ -214,8 +225,15 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         return "nyx.local".equals(intent.getAction())?link:super.onBind(intent);
     }
     @Override public MediaSession onGetSession(MediaSession.ControllerInfo controller){return session;}
+    static synchronized String widgetKey(Context c){
+        var config=c.getSharedPreferences("widget",0);
+        String key=config.getString("key",null);
+        if(key==null){key=UUID.randomUUID().toString();config.edit().putString("key",key).apply();}
+        return key;
+    }
     @Override public int onStartCommand(Intent i,int flags,int startId){
         if(i!=null && "nyx.control".equals(i.getAction())){
+            if(!widgetKey(this).equals(i.getStringExtra("key")))return START_NOT_STICKY;
             try{command(i.getStringExtra("cmd"),new JSONObject());}catch(Exception ignored){}
             if(!player.getPlayWhenReady()) stopSelf(startId);
             return START_NOT_STICKY;
@@ -317,7 +335,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     void changed(){
         art.update(this);
         if(ui!=null) try{ui.event("state",state(rev));}catch(Exception ignored){}
-        NowWidget.refresh(this,player);bubble.refresh();verses.refresh();
+        NowWidget.refresh(this,player);bubble.refresh();verses.refresh();presence.update();
     }
     @Override public void onEvents(Player p,Player.Events events){
         if(!visualId.isEmpty()&&events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED))syncScreen.run();
@@ -492,6 +510,6 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         cancelRecovery();warmGeneration++;
         CacheWriter task=writer;if(task!=null)task.cancel();prefetch.shutdownNow();
         main.removeCallbacksAndMessages(null);downloads.shutdownNow();save(true);
-        bubble.close();verses.stop();art.stop();screen.release();releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();
+        presence.shutdown();bubble.close();verses.stop();art.stop();screen.release();releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();
     }
 }

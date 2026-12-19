@@ -1,0 +1,16 @@
+.top .djKey{width:38px;height:38px;flex-shrink:0;border-radius:50%;box-shadow:0 0 0 1px #fff3;overflow:hidden;padding:0}
+.hibiPic{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+.djAvatar{width:98px;height:98px;border-radius:50%;padding:4px;background:linear-gradient(144deg,#95fadd 5%,var(--accent) 74%);box-shadow:0 12px 40px #08080e6a;margin:0 auto 20px}
+.djCard,.discordCard{background:radial-gradient(ellipse at top,#423460,#211e30 74%);border-radius:26px;padding:28px 16px;text-align:center;margin:12px auto 20px}
+.djCard h2{font-size:26px;letter-spacing:-.04em}
+.djCard p,.discordCard p{font-size:14px;color:#eee6ff;line-height:1.4;margin:10px 0 21px;overflow-wrap:anywhere}
+.djCard .buttons{justify-content:center}
+#sheet[data-view=dj] .sub{margin-top:16px;font-size:13px}
+.discordCard{background:linear-gradient(120deg,#333d9f,#302660);text-align:left;padding:23px}
+.discordCard strong{font-size:24px}
+.themeGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:24px 0}
+.tile16{display:grid;justify-items:start;background:#ffffff0a;padding:14px;border-radius:18px;gap:6px;text-align:left;overflow-wrap:anywhere}
+.tile16 i{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;color:#11111b;margin-bottom:10px}
+.tile16 small{color:#ffffffac}
+.themeDemo{padding:12px 0;display:grid;place-items:center;pointer-events:none}
+@media(max-width:380px){#player .top{gap:5px;left:11px;right:11px}.top .djKey{width:33px;height:33px}.top .avSwitch button{padding-left:9px;padding-right:9px}}

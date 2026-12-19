@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "format": "nyx-theme-1",
+      "name": "Órbita",
+      "theme": "#a897ff",
+      "style": "immersive",
+      "lineStyle": "wave",
+      "shape": "glass",
+      "backdrop": "art"
+    },
+    {
+      "format": "nyx-theme-1",
+      "name": "Menta",
+      "theme": "#65edbd",
+      "style": "classic",
+      "lineStyle": "bars",
+      "shape": "circle",
+      "backdrop": "black"
+    },
+    {
+      "format": "nyx-theme-1",
+      "name": "Cereza",
+      "theme": "#ff729d",
+      "style": "vinyl",
+      "lineStyle": "light",
+      "shape": "pill",
+      "backdrop": "tint"
+    },
+    {
+      "format": "nyx-theme-1",
+      "name": "Polar",
+      "theme": "#83caff",
+      "style": "poster",
+      "lineStyle": "steps",
+      "shape": "squircle",
+      "backdrop": "art"
+    }
+  ]
+}

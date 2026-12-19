@@ -37,7 +37,7 @@ public final class NowWidget extends AppWidgetProvider {
         int[] controls={R.id.prev,R.id.toggle,R.id.next};
         String[] keys={"prev","toggle","next"};
         for(int i=0;i<3;i++){
-            Intent cmd=new Intent(c,Deck.class).setAction("nyx.control").putExtra("cmd",keys[i]);
+            Intent cmd=new Intent(c,Deck.class).setAction("nyx.control").putExtra("key",Deck.widgetKey(c)).putExtra("cmd",keys[i]);
             view.setOnClickPendingIntent(controls[i],PendingIntent.getService(c,101+i,cmd,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
         }
         m.updateAppWidget(ids,view);

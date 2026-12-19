@@ -24,7 +24,7 @@ public final class VerseWidget extends AppWidgetProvider {
         int[] controls={R.id.prev,R.id.toggle,R.id.next,R.id.wordMode};
         String[] keys={"prev","toggle","next","verseMode"};
         for(int i=0;i<4;i++){
-            Intent cmd=new Intent(c,Deck.class).setAction("nyx.control").putExtra("cmd",keys[i]);
+            Intent cmd=new Intent(c,Deck.class).setAction("nyx.control").putExtra("key",Deck.widgetKey(c)).putExtra("cmd",keys[i]);
             view.setOnClickPendingIntent(controls[i],PendingIntent.getService(c,201+i,cmd,PendingIntent.FLAG_UPDATE_CURRENT|PendingIntent.FLAG_IMMUTABLE));
         }
         view.setTextViewText(R.id.title,"NyxBox");
