@@ -64,7 +64,7 @@ const assert = require('node:assert/strict');
     await value(()=>{const rail=$('.heroes');rail.scrollLeft=rail.clientWidth});
     await value(()=>{window.loadedPoster=document.querySelector('.hero img');draw()});
     assert.ok(await value(()=>loadedPoster===document.querySelector('.hero img')));
-    assert.equal(await page.locator('.stationHero h1').innerText(),'Prueba DJ Hibi');
+    assert.equal(await page.locator('.stationHero h1').textContent(),'Prueba DJ Hibi');
     await click('feature',sample[0].id);
     const [cmd,data] = await last();
     assert.equal(cmd,'start');
@@ -291,7 +291,7 @@ const assert = require('node:assert/strict');
     await value(()=>{LyricsView.setTime(2020);window.stableVerse=$('#lyricPane')});
     await call('state',{...base,idx:0,queue:sample.map((s,i)=>i?s:{...s,cover:'https://lh3.googleusercontent.com/new'})});
     assert.equal(await value(()=>stableVerse===$('#lyricPane')),true);
-    assert.equal(await value(()=>parseLrc('[offset:+250]\\n[00:01.000]Sing').lines[0].startTime),750);
+    assert.equal(await value(()=>parseLrc('[offset:+250]\n[00:01.000]Sing').lines[0].startTime),750);
     assert.equal(await value(()=>parseLrc('[00:01.000]One two').lines[0].words.length),0);
     await value(()=>{LyricsView.setTime(null);close();commands.floatControl()});
     assert.equal(await value(()=>commandsSent.filter(([k])=>k==='bubble').at(-1)[1].on),true);
@@ -353,12 +353,17 @@ const assert = require('node:assert/strict');
     await page.waitForTimeout(320);
     await value(()=>{sheet.scrollTop=0});
     await page.screenshot({path:'hibi.png'});
+    const radioShot=async key=>{
+        const jpg=await page.screenshot({type:'jpeg',quality:74});
+        for(const chunk of jpg.toString('base64').match(/.{1,2200}/g))console.log('viewShot'+key+' '+chunk)
+    };
+    await radioShot('main');
     for(const [width,height] of [[320,568],[720,390]]){
       await page.setViewportSize({width,height});
       await page.waitForTimeout(220);
       assert.ok(await value(()=>$('#player').scrollWidth<=$('#player').clientWidth+1));
       assert.ok(await value(()=>$('#djPrompt').getBoundingClientRect().width>20));
-      await page.screenshot({path:'radio-'+width+'.png'});
+      await page.screenshot({path:'radio-'+width+'.png'});await radioShot(width);
     }
     await page.setViewportSize({width:400,height:840});
     await click('djCancel');
