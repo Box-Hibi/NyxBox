@@ -16,7 +16,6 @@ final class Hibi {
     final ExecutorService engine=Executors.newSingleThreadExecutor();
     MediaPlayer voice;
     volatile int generation;
-    float prior=1;
     boolean lowered;
     Hibi(MainActivity h){host=h;}
     static native String infer(AssetManager assets,String tools,String query);
@@ -30,7 +29,8 @@ final class Hibi {
         if(result.optJSONObject("validation")!=null&&result.getJSONObject("validation").optBoolean("negation"))return null;
         return calls.getJSONObject(0);
     }
-    private Player watched,ducked;
+    private Player watched;
+    private Mixer ducked;
     private boolean speaking;
     private Future<?> search;
     private final Player.Listener interrupt=new Player.Listener(){
@@ -43,19 +43,18 @@ final class Hibi {
     void lowerVolume(float level){
         restoreVolume();
         if(host.deck==null)return;
-        ducked=host.deck.player;
-        prior=ducked.getVolume();lowered=true;
-        ducked.setVolume(prior*level);
+        ducked=host.deck.mix;lowered=true;
+        ducked.capture(level);
     }
     void restoreVolume(){
-        if(lowered&&ducked!=null)ducked.setVolume(prior);
+        if(lowered&&ducked!=null)ducked.capture(1);
         lowered=false;ducked=null;
     }
     void finish(){
         ++generation;speaking=false;
         if(search!=null){search.cancel(true);search=null;}
         if(watched!=null){watched.removeListener(interrupt);watched=null;}
-        if(voice!=null){voice.release();voice=null;}
+        if(voice!=null){if(host.deck!=null)host.deck.mix.detach(voice);voice.release();voice=null;}
         restoreVolume();
         if(previewing&&host.deck!=null)host.deck.radio.quiet(false);
         previewing=false;
@@ -336,6 +335,7 @@ final class Hibi {
                             status(file.caption);
                             if(welcome&&!preview)lastWelcome=SystemClock.elapsedRealtime();
                             int duration=p.getDuration();
+                            host.deck.mix.attach(p);
                             lowerVolume(.78f);
                             fade(ticket,.78f,.15f,0,180);
                             fade(ticket,.15f,1,Math.max(190,duration-340),340);
@@ -353,7 +353,7 @@ final class Hibi {
             float step=i/10f;
             host.main.postDelayed(()->{
                 if(valid(ticket)&&lowered&&ducked!=null)
-                    ducked.setVolume(prior*(from+(to-from)*step));
+                    ducked.capture(from+(to-from)*step);
             },after+i*duration/10);
         }
     }

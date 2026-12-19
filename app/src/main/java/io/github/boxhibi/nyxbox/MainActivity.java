@@ -25,9 +25,21 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     final PlaylistImport importing=new PlaylistImport(this);
     final Hibi hibi=new Hibi(this);
     final HibiMic mic=new HibiMic(this);
-    final Community community=new Community(this);
+    private boolean showInbox;
+    private void acceptIntent(Intent i){
+        if(i!=null&&"io.github.boxhibi.OPEN_INBOX".equals(i.getAction())){
+            showInbox=true;
+            if(ready){showInbox=false;event("openInbox",true);}
+        }
+    }
+    @Override public boolean onKeyDown(int key,android.view.KeyEvent e){
+        if(visible&&deck!=null&&deck.mix.localKeys()&&(key==android.view.KeyEvent.KEYCODE_VOLUME_UP||key==android.view.KeyEvent.KEYCODE_VOLUME_DOWN)){
+            deck.mix.adjust(key==android.view.KeyEvent.KEYCODE_VOLUME_UP?5:-5);return true;
+        }
+        return super.onKeyDown(key,e);
+    }
     @Override protected void onNewIntent(Intent i){
-        super.onNewIntent(i);setIntent(i);community.callback(i);
+        super.onNewIntent(i);setIntent(i);acceptIntent(i);
     }
     boolean ready,visible,bound;
     int topInset;
@@ -71,7 +83,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         }
     };
     @Override public void onCreate(Bundle saved){
-        super.onCreate(saved);community.callback(getIntent());
+        super.onCreate(saved);acceptIntent(getIntent());
         frame=new FrameLayout(this);
         frame.setBackgroundColor(baseColor);
         getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(baseColor));
@@ -147,7 +159,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         if(!ready || deck==null)return;
         try{
             event("state",deck.state(-1));seen=deck.rev;
-            event("library",deck.vault.library());event("stats",deck.stats());event("ready",true);community.profile();
+            event("library",deck.vault.library());event("stats",deck.stats());event("ready",true);if(showInbox){showInbox=false;event("openInbox",true);}
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
     // A bounded, in-memory frame covers the gap while WebView recreates its surface.
@@ -297,12 +309,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                         case "hibiSettings" -> deck.radio.configure(a);
                         case "stopHibiRadio" -> {mic.cancel();hibi.stopRadio();hibi.finish();}
                         case "cancelHibi" -> {mic.cancel();hibi.stopRadio();hibi.finish();event("hibiStatus","Sesión cancelada");}
-                        case "jsonShare" -> community.share(a);
-                        case "themes" -> community.themes();
-                        case "community" -> community.open(a.optString("target"));
-                        case "discordLogin" -> community.login();
-                        case "discordLogout" -> community.logout();
-                        case "presence" -> community.presence(a.optBoolean("enable"));
+                        case "jsonShare" -> ShareExport.share(MainActivity.this,a);
                         case "meter" -> monitor(a.optBoolean("on"));
                         case "translate" -> translate(a);
                         case "translator" -> {

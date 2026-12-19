@@ -9,12 +9,10 @@ android {
         minSdk 26
         targetSdk 36
         def preview = project.hasProperty('nyxPreview')
-        def hibiTrial = preview && project.hasProperty('nyxHibiTrial')
-        def parallelRadio = hibiTrial && project.hasProperty('nyxParallel')
-        manifestPlaceholders = [nyxLabel: parallelRadio ? 'NyxBox Radio' : hibiTrial ? 'NyxBox Pulso' : preview ? 'NyxBox Prueba' : 'NyxBox']
-        if (preview) applicationIdSuffix = parallelRadio ? '.preview.pulsoradio' : hibiTrial ? '.preview.pulso' : '.preview'
-        versionCode 12
-        versionName "1.9.1"
+        manifestPlaceholders = [nyxLabel: 'Nextbox']
+        if (preview && !project.hasProperty('nyxProduction')) applicationIdSuffix = '.preview.nextbox'
+        versionCode 13
+        versionName "2.0.0"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.jniLibs.srcDir 'local/jni'
@@ -28,7 +26,12 @@ android {
     packaging.resources.excludes += ["META-INF/DEPENDENCIES", "META-INF/INDEX.LIST"]
 }
 
+if(file('google-services.json').exists())apply plugin: 'com.google.gms.google-services'
+
 dependencies {
+    implementation 'androidx.work:work-runtime:2.10.1'
+    implementation platform('com.google.firebase:firebase-bom:34.7.0')
+    implementation 'com.google.firebase:firebase-messaging'
     implementation 'net.java.dev.jna:jna:5.18.1@aar'
     implementation 'com.alphacephei:vosk-android:0.3.75@aar'
     implementation files('local/ort.aar')

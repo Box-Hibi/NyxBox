@@ -10,5 +10,5 @@ dependencyResolutionManagement {
         }
     }
 }
-rootProject.name = "NyxBox"
+rootProject.name = "Nextbox"
 include ':app'

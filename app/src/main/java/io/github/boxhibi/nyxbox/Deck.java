@@ -28,7 +28,7 @@ import java.util.concurrent.*;
 import org.json.*;
 
 /** MediaSession owns playback. Leaving the Activity never destroys the queue. */
-public final class Deck extends MediaSessionService implements Player.Listener {
+public final class Deck extends MediaLibraryService implements Player.Listener {
     final HibiRadio radio=new HibiRadio(this);
     boolean videoOpen(){return !visualId.isEmpty();}
     final Handler main=new Handler(Looper.getMainLooper());
@@ -51,9 +51,10 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     interface Listener { void event(String event,Object data); }
     Listener ui;
     ExoPlayer player;
-    MediaSession session;
+    MediaLibrarySession session;
+    final LibraryBridge browser=new LibraryBridge(this);
     Vault vault;
-    final Presence presence=new Presence(this);
+    Mixer mix;
     final FloatControls bubble=new FloatControls(this);
     final VerseWidget.Sync verses=new VerseWidget.Sync(this);
     SharedPreferences prefs;
@@ -100,11 +101,13 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     Future<?> warmer;
     CacheDataSource.Factory network;
     static SimpleCache mediaCache;
+    static final SongCache.Limit limit=new SongCache.Limit();
+    SongCache disk;
     static synchronized SimpleCache cache(Context context){
         if(mediaCache==null){
             Context app=context.getApplicationContext();
             mediaCache=new SimpleCache(new java.io.File(app.getCacheDir(),"audio"),
-                new LeastRecentlyUsedCacheEvictor(96L*1024*1024),new StandaloneDatabaseProvider(app));
+                limit,new StandaloneDatabaseProvider(app));
         }
         return mediaCache;
     }
@@ -127,7 +130,9 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         Catalog.Source resolve(String id)throws Exception{
             if(id.equals(track)&&source!=null)return source;
             boolean eco=economy();
-            Catalog.Source selected=Catalog.resolve(id,eco,false);
+            Catalog.Source selected=disk.complete(id);
+            if(selected==null)selected=Catalog.resolve(id,eco,false);
+            disk.remember(id,selected.key);
             openedQuality.put(id,eco);
             track=id;
             source=selected;
@@ -151,42 +156,89 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         return cm!=null && cm.getActiveNetwork()!=null && !low
             && (!cm.isActiveNetworkMetered() || mobileWarm && cm.getRestrictBackgroundStatus()!=ConnectivityManager.RESTRICT_BACKGROUND_STATUS_ENABLED);
     }
-    final Runnable warmNext=new Runnable(){
-      public void run(){
+    List<String> upcoming(){
+        List<String> result=new ArrayList<>();
+        Timeline timeline=player.getCurrentTimeline();
+        int at=player.getCurrentMediaItemIndex();
+        if(timeline.isEmpty()||at<0||at>=timeline.getWindowCount())return result;
+        for(int n=0;n<3;n++){
+            at=timeline.getNextWindowIndex(at,player.getRepeatMode(),player.getShuffleModeEnabled());
+            if(at==C.INDEX_UNSET||at==player.getCurrentMediaItemIndex())break;
+            String id=player.getMediaItemAt(at).mediaId;
+            if(!result.contains(id))result.add(id);
+        }
+        return result;
+    }
+    final Runnable warmNext=this::preload;
+    private void preload(){
         ConnectivityManager cm=getSystemService(ConnectivityManager.class);
         if(!player.isPlaying()||!allowWarm(cm)||endTrack||player.getRepeatMode()==Player.REPEAT_MODE_ONE)return;
-        int i=player.getNextMediaItemIndex();
-        if(i==C.INDEX_UNSET)return;
-        String id=player.getMediaItemAt(i).mediaId;
-        if(!id.startsWith("https://")||id.equals(current()))return;
-        long duration=player.getDuration();
+        List<String> ids=upcoming();
+        if(ids.isEmpty())return;
+        long duration=player.getDuration(),ahead=player.getTotalBufferedDuration();
         long remaining=duration>0?duration-player.getCurrentPosition():Long.MAX_VALUE;
-        int bytes=NetworkPolicy.warmBytes(cm.isActiveNetworkMetered(),economy(),player.getTotalBufferedDuration(),remaining,bandwidth.getBitrateEstimate());
-        if(bytes==0){if(remaining>3500)main.postDelayed(this,6000);return;}
-        int generation=warmGeneration;
-        boolean metered=cm.isActiveNetworkMetered();
+        boolean metered=cm.isActiveNetworkMetered(),eco=economy();
+        int bytes=NetworkPolicy.warmBytes(metered,eco,ahead,remaining,bandwidth.getBitrateEstimate());
+        if(bytes==0){if(remaining>1500)main.postDelayed(warmNext,2000);return;}
+        boolean extended=!metered&&(remaining<=ahead+600||ahead>=45000&&!eco);
+        int ticket=warmGeneration;
         warmer=prefetch.submit(()->{
-            try{
-                if(vault.audio(id).isFile()||generation!=warmGeneration)return;
-                Catalog.Source source=Catalog.resolve(id,false,false);
-                if(generation!=warmGeneration||!allowWarm(cm)||metered!=cm.isActiveNetworkMetered()||economy())return;
-                DataSpec spec=new DataSpec.Builder().setUri(source.url).setKey(source.key).setLength(bytes).build();
-                CacheWriter task=new CacheWriter(network.createDataSource(),spec,null,null);
-                writer=task;
-                if(generation==warmGeneration)task.cache();
-            }catch(Exception|LinkageError ignored){
-                // Playback always has priority.
-            }finally{writer=null;}
+            boolean incomplete=false;
+            // Seed the first seconds of all three before filling longer recordings.
+            for(int pass=0;pass<(extended?2:1);pass++)for(String id:ids){
+                if(ticket!=warmGeneration||!allowWarm(cm)||metered!=cm.isActiveNetworkMetered())return;
+                if(!id.startsWith("https://")||vault.audio(id).isFile()||disk.complete(id)!=null)continue;
+                try{
+                    Catalog.Source src=Catalog.resolve(id,eco,false);
+                    if(ticket!=warmGeneration)return;
+                    disk.remember(id,src.key);
+                    long n=pass==0?bytes:Math.min(32*SongCache.MB,limit.max/10);
+                    long len=ContentMetadata.getContentLength(mediaCache.getContentMetadata(src.key));
+                    if(len>0)n=Math.min(n,len);
+                    if(mediaCache.isCached(src.key,0,n))continue;
+                    DataSpec spec=new DataSpec.Builder().setUri(src.url).setKey(src.key).setLength(n).build();
+                    CacheWriter task=new CacheWriter(network.createDataSource(),spec,null,
+                        (total,cached,increment)->{
+                            if(ticket!=warmGeneration||!allowWarm(cm)||metered!=cm.isActiveNetworkMetered()){
+                                CacheWriter w=writer;if(w!=null)w.cancel();
+                            }
+                        });
+                    writer=task;
+                    if(ticket==warmGeneration)task.cache();
+                }catch(Exception|LinkageError ignored){incomplete=true;}
+                finally{writer=null;}
+            }
+            if(ticket==warmGeneration&&(incomplete||!extended&&!metered)){
+                main.post(()->{if(ticket==warmGeneration)main.postDelayed(warmNext,10000);});
+            }
         });
-      }
-    };
-    void scheduleWarm(){
+    }
+    void cancelWarm(){
         main.removeCallbacks(warmNext);warmGeneration++;
         CacheWriter task=writer;if(task!=null)task.cancel();
-        if(warmer!=null)warmer.cancel(true);
-        if(!low&&player.isPlaying())main.postDelayed(warmNext,3000);
+        if(warmer!=null)warmer.cancel(false);
     }
-    void cancelRecovery(){monitor.reset();generation++;recovering=false;failures=0;}
+    void scheduleWarm(){
+        cancelWarm();
+        disk.window(current(),upcoming());
+        prefetch.execute(()->disk.trim(false));
+        if(!low&&player.isPlaying())main.postDelayed(warmNext,900);
+    }
+    private boolean waitingNetwork;
+    private boolean connected(){
+        ConnectivityManager cm=getSystemService(ConnectivityManager.class);
+        var caps=cm==null?null:cm.getNetworkCapabilities(cm.getActiveNetwork());
+        return caps!=null&&caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+    }
+    final Runnable reconnect=new Runnable(){
+        @Override public void run(){
+            if(!waitingNetwork||!player.getPlayWhenReady())return;
+            if(!connected()){main.postDelayed(this,3000);return;}
+            waitingNetwork=false;recovering=false;failures=0;
+            recoverSource(true);
+        }
+    };
+    void cancelRecovery(){waitingNetwork=false;main.removeCallbacks(reconnect);monitor.reset();generation++;recovering=false;failures=0;}
     final Runnable stable=()->{if(player.isPlaying())failures=0;};
     @Override public void onIsPlayingChanged(boolean playing){
         main.removeCallbacks(stable);
@@ -209,6 +261,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     @Override public void onCreate(){
         super.onCreate();
         vault=new Vault(this); prefs=getSharedPreferences("session",0);
+        disk=new SongCache(this,cache(this),limit);
         bandwidth=androidx.media3.exoplayer.upstream.DefaultBandwidthMeter.getSingletonInstance(this);
         automatic=prefs.getBoolean("automatic",true);mobileWarm=prefs.getBoolean("mobileWarm",false);
         low=prefs.getBoolean("low",false);videoHeight=prefs.getInt("height",720);
@@ -236,7 +289,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         var policy=new DefaultLoadErrorHandlingPolicy(0){
             @Override public long getRetryDelayMsFor(LoadErrorHandlingPolicy.LoadErrorInfo info){return C.TIME_UNSET;}
         };
-        var load=new DefaultLoadControl.Builder().setBufferDurationsMs(16000,44000,2000,4300).setPrioritizeTimeOverSizeThresholds(true).build();
+        var load=new DefaultLoadControl.Builder().setBufferDurationsMs(25000,125000,3400,5700).setPrioritizeTimeOverSizeThresholds(true).build();
         var renderers=new androidx.media3.exoplayer.DefaultRenderersFactory(this){
             @Override protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context c,boolean floating,boolean params){
                 return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c)
@@ -264,19 +317,10 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             .setMediaSourceFactory(new DefaultMediaSourceFactory(sources).setLoadErrorHandlingPolicy(policy))
             .setAudioAttributes(AudioAttributes.DEFAULT,true).setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL).build();
+        mix=new Mixer(this);
         player.setSkipSilenceEnabled(prefs.getBoolean("skipSilence",false));
         PendingIntent open=PendingIntent.getActivity(this,0,new Intent(this,MainActivity.class),PendingIntent.FLAG_IMMUTABLE|PendingIntent.FLAG_UPDATE_CURRENT);
-        session=new MediaSession.Builder(this,player).setSessionActivity(open).setCallback(new MediaSession.Callback(){
-            @Override public MediaSession.ConnectionResult onConnect(MediaSession s,MediaSession.ControllerInfo who){
-                if(who.getUid()==android.os.Process.myUid())return MediaSession.Callback.super.onConnect(s,who);
-                var playbackOnly=MediaSession.ConnectionResult.DEFAULT_PLAYER_COMMANDS.buildUpon()
-                    .remove(Player.COMMAND_SET_MEDIA_ITEM).remove(Player.COMMAND_CHANGE_MEDIA_ITEMS)
-                    .remove(Player.COMMAND_SET_VIDEO_SURFACE).remove(Player.COMMAND_SET_DEVICE_VOLUME)
-                    .remove(Player.COMMAND_ADJUST_DEVICE_VOLUME).remove(Player.COMMAND_SET_VOLUME).build();
-                return new MediaSession.ConnectionResult.AcceptedResultBuilder(s)
-                    .setAvailablePlayerCommands(playbackOnly).build();
-            }
-        }).build();
+        session=new MediaLibrarySession.Builder(this,player,browser).setSessionActivity(open).build();
         addSession(session);
         try{
             JSONArray list=new JSONArray(prefs.getString("queue","[]"));
@@ -292,7 +336,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     @Override public IBinder onBind(Intent intent) {
         return "nyx.local".equals(intent.getAction())?link:super.onBind(intent);
     }
-    @Override public MediaSession onGetSession(MediaSession.ControllerInfo controller){return session;}
+    @Override public MediaLibrarySession onGetSession(MediaSession.ControllerInfo controller){return session;}
     static synchronized String widgetKey(Context c){
         var config=c.getSharedPreferences("widget",0);
         String key=config.getString("key",null);
@@ -387,7 +431,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         return o;
     }
     JSONObject state(int seen) throws Exception {
-        JSONObject o=new JSONObject().put("onAir",radio.onAir()).put("hibiCaption",radio.caption).put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
+        JSONObject o=new JSONObject().put("cacheMB",disk.limit()).put("keepPast",disk.past).put("cacheBytes",disk.used()).put("mix",mix.state()).put("onAir",radio.onAir()).put("hibiCaption",radio.caption).put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
             .put("ms",player.getCurrentPosition()).put("dur",Math.max(0,player.getDuration()))
             .put("playing",player.isPlaying()).put("waiting",recovering || player.getPlaybackState()==Player.STATE_BUFFERING)
             .put("play",player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)
@@ -405,7 +449,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     void changed(){
         art.update(this);
         if(ui!=null) try{ui.event("state",state(rev));}catch(Exception ignored){}
-        NowWidget.refresh(this,player);bubble.refresh();verses.refresh();presence.update();
+        NowWidget.refresh(this,player);bubble.refresh();verses.refresh();
     }
     @Override public void onEvents(Player p,Player.Events events){
         if(!visualId.isEmpty()&&events.containsAny(Player.EVENT_IS_PLAYING_CHANGED,Player.EVENT_POSITION_DISCONTINUITY,Player.EVENT_PLAYBACK_PARAMETERS_CHANGED))syncScreen.run();
@@ -440,7 +484,13 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     void recoverSource(boolean stalled){
         String id=current();
         if(recovering)return;
-        if(id.startsWith("https://") && player.getPlayWhenReady() && failures<2 && !vault.audio(id).isFile()){
+        if(id.startsWith("https://")&&player.getPlayWhenReady()&&!connected()&&!vault.audio(id).isFile()&&failures>=1){
+            waitingNetwork=recovering=true;
+            monitor.reset();
+            if(stalled)player.stop();
+            main.postDelayed(reconnect,2000);changed();return;
+        }
+        if(id.startsWith("https://") && player.getPlayWhenReady() && failures<3 && !vault.audio(id).isFile()){
             int attempt=++failures;
             Boolean used=openedQuality.remove(id);
             boolean previousEco=used!=null?used:economy();
@@ -454,7 +504,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             main.postDelayed(()->{
                 if(ticket!=generation || !current().equals(id) || !player.getPlayWhenReady())return;
                 recovering=false;
-                if(stalled)player.seekTo(pos);
+                player.seekTo(Math.max(0,pos-(stalled?450:150)));
                 player.prepare();
             },attempt==1?350:1100);
             changed();return;
@@ -525,6 +575,23 @@ public final class Deck extends MediaSessionService implements Player.Listener {
                 prefs.edit().putBoolean("skipSilence",player.getSkipSilenceEnabled()).apply();
             }
             case "speed" -> player.setPlaybackSpeed((float)Math.min(2,Math.max(.5,arg.getDouble("value"))));
+            case "voiceIndex" -> {
+                String source=arg.optString("src");
+                if(source.matches("yt|sc|bc|local")&&arg.optJSONArray("likes")!=null)
+                    prefs.edit().putString("voiceSource",source).putString("voiceLikes",arg.getJSONArray("likes").toString()).apply();
+            }
+            case "cacheSettings" -> {
+                disk.configure(arg.optInt("past",disk.past),arg.optInt("size",disk.limit()));
+                scheduleWarm();changed();
+            }
+            case "clearCache" -> {
+                cancelWarm();
+                prefetch.execute(()->{
+                    disk.trim(true);
+                    main.post(()->{if(!prefetch.isShutdown()){notifyUi("Caché de reproducción vaciada");changed();}});
+                });
+            }
+            case "mix" -> mix.update(arg);
             case "low" -> {low=!low;scheduleWarm();save(false);}
             case "quality" -> {
                 String mode=arg.optString("mode","auto");
@@ -597,6 +664,6 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         radio.release();cancelRecovery();warmGeneration++;
         CacheWriter task=writer;if(task!=null)task.cancel();prefetch.shutdownNow();
         main.removeCallbacksAndMessages(null);downloads.shutdownNow();save(true);
-        presence.shutdown();bubble.close();verses.stop();art.stop();screen.release();releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();
+        browser.close();bubble.close();verses.stop();art.stop();screen.release();releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();
     }
 }

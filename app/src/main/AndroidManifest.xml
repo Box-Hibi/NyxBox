@@ -9,7 +9,6 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
     <uses-feature android:name="android.hardware.microphone" android:required="false"/>
     <queries>
-        <package android:name="com.discord"/>
         <intent><action android:name="android.speech.RecognitionService"/></intent>
     </queries>
     <application android:icon="@mipmap/launcher" android:label="${nyxLabel}" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/NyxTheme">
@@ -20,17 +19,15 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
-            <intent-filter>
-                <action android:name="android.intent.action.VIEW"/>
-                <category android:name="android.intent.category.DEFAULT"/>
-                <category android:name="android.intent.category.BROWSABLE"/>
-                <data android:scheme="io.github.boxhibi.nyxbox" android:host="discord" android:path="/callback"/>
-            </intent-filter>
         </activity>
         <provider android:name=".ShareFile" android:authorities="${applicationId}.share" android:exported="false" android:grantUriPermissions="true">
         </provider>
         <service android:name=".Deck" android:exported="true" android:foregroundServiceType="mediaPlayback">
-            <intent-filter><action android:name="androidx.media3.session.MediaSessionService"/></intent-filter>
+            <intent-filter>
+                <action android:name="androidx.media3.session.MediaLibraryService"/>
+                <action android:name="androidx.media3.session.MediaSessionService"/>
+                <action android:name="android.media.browse.MediaBrowserService"/>
+            </intent-filter>
         </service>
         <receiver android:name=".NowWidget" android:exported="false" android:label="NyxBox"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_info"/></receiver>
         <receiver android:name=".VerseWidget" android:exported="false" android:label="NyxBox · Letras"><intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent-filter><meta-data android:name="android.appwidget.provider" android:resource="@xml/verse_info"/></receiver>

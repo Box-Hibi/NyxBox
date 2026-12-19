@@ -1,4 +1,6 @@
 buildscript {
     repositories { google(); mavenCentral() }
-    dependencies { classpath (project.hasProperty('nyxPreview') ? 'com.android.tools.build:gradle:8.13.2' : 'com.android.tools.build:gradle:9.5.3') }
+    dependencies {
+        if(file('app/google-services.json').exists())classpath 'com.google.gms:google-services:4.4.4'
+        classpath (project.hasProperty('nyxPreview') ? 'com.android.tools.build:gradle:8.13.2' : 'com.android.tools.build:gradle:9.5.3') }
 }

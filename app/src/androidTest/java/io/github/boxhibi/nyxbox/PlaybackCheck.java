@@ -157,9 +157,27 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             }
             attached=app.bindService(new Intent(app,Deck.class).setAction("nyx.local"),this,Context.BIND_AUTO_CREATE);
             if(!attached||!bound.await(12,TimeUnit.SECONDS))throw new AssertionError("Falta servicio");
+            ui(()->{
+                deck.mix.update(new JSONObject().put("level",83));
+                deck.mix.update(new JSONObject().put("game",true));
+                if(Math.abs(deck.player.getVolume()-.25f)>.01f)throw new AssertionError("Game volume");
+                deck.mix.speech(0);deck.mix.update(new JSONObject().put("level",32));
+                if(deck.player.getVolume()>.05f)throw new AssertionError("Voice level");
+                deck.mix.speech(1);
+                if(Math.abs(deck.player.getVolume()-.32f)>.01f)throw new AssertionError("Game volume changed");
+                deck.mix.update(new JSONObject().put("game",false));
+                if(Math.abs(deck.player.getVolume()-.83f)>.01f)throw new AssertionError("Music volume lost");
+                deck.mix.update(new JSONObject().put("level",100));
+                return null;
+            });
             var token=new androidx.media3.session.SessionToken(app,new ComponentName(app,Deck.class));
             var connection=ui(()->new androidx.media3.session.MediaController.Builder(app,token).buildAsync());
             var external=connection.get(12,TimeUnit.SECONDS);
+            var browse=ui(()->new androidx.media3.session.MediaBrowser.Builder(app,token).buildAsync()).get(12,TimeUnit.SECONDS);
+            var root=ui(()->browse.getLibraryRoot(null)).get(10,TimeUnit.SECONDS);
+            if(root.value==null||!LibraryBridge.ROOT.equals(root.value.mediaId))throw new AssertionError("Raíz del catálogo");
+            if(ui(()->browse.getChildren(LibraryBridge.ROOT,0,8,null)).get(10,TimeUnit.SECONDS).value.size()!=3)throw new AssertionError("Carpetas");
+            ui(()->{browse.release();return null;});
             checkFeed();
             if(!PublicPlaylist.page("https://open.spotify.com/intl-es/playlist/37i9dQZEVXbJlM6nvL1nD1?si=example").equals("https://open.spotify.com/embed/playlist/37i9dQZEVXbJlM6nvL1nD1")
                 ||PublicPlaylist.page("https://music.apple.com/ec/playlist/abc/pl.41b0d399afea495699dbc7660994a96c").isEmpty()
@@ -350,7 +368,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             ui(()->{
                 app.getSharedPreferences("hibi",0).edit().putInt("radioTurn",0).apply();
                 deck.player.pause();deck.player.clearMediaItems();
-                deck.player.setVolume(.71f);
+                deck.mix.update(new JSONObject().put("level",71));
                 Catalog.streams.put(key,new Catalog.Options(Arrays.asList(wav)));
                 deck.radio.begin(new JSONObject().put("speaker","pulso").put("songs",tracks).put("online",false),bad,true);
                 return null;

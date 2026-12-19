@@ -8,10 +8,10 @@ final class NetworkPolicy {
         return recentStall || estimate>0 && estimate<550_000 || networkKbps>0 && networkKbps<650;
     }
     static int warmBytes(boolean metered,boolean saver,long ahead,long remaining,long estimate){
-        if(saver || ahead<8000 && remaining>ahead+500)return 0;
-        if(!metered)return 384*1024;
-        if(estimate<900_000 || remaining>45_000 || remaining<3500)return 0;
-        return 96*1024;
+        boolean buffered=remaining>0&&remaining<=ahead+600;
+        if(remaining<1000||!buffered&&ahead<(saver?26000:13000))return 0;
+        if(metered)return !buffered&&(estimate<550000||ahead<22000)?0:192*1024;
+        return saver?192*1024:512*1024;
     }
     private long lastMs=-1,position=-1,buffer=-1;
     void reset(){lastMs=-1;position=-1;buffer=-1;}
@@ -20,7 +20,7 @@ final class NetworkPolicy {
         if(lastMs<0 || pos!=position || buffering && buffered>buffer+250){
             lastMs=now;position=pos;buffer=buffered;return false;
         }
-        if(now-lastMs<(pos==0?22000:13000))return false;
+        if(now-lastMs<(pos==0?16000:7500))return false;
         reset();return true;
     }
 }

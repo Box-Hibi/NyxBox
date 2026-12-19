@@ -12,6 +12,7 @@ final class FloatControls {
     final Deck d;
     LinearLayout bar;
     ImageButton toggle;
+    TextView label;
     WindowManager.LayoutParams params;
     WindowManager wm;
     boolean outside;
@@ -25,11 +26,11 @@ final class FloatControls {
     void background(boolean b){outside=b;refresh();}
     void close(){
         if(bar!=null)try{wm.removeViewImmediate(bar);}catch(RuntimeException ignored){}
-        bar=null;toggle=null;
+        bar=null;toggle=null;label=null;
     }
     void fit(){
         var screen=d.getResources().getDisplayMetrics();
-        params.x=Math.max(0,Math.min(screen.widthPixels-bar.getChildCount()*dp(46),params.x));
+        params.x=Math.max(0,Math.min(screen.widthPixels-bar.getChildCount()*dp(45),params.x));
         params.y=Math.max(0,Math.min(screen.heightPixels-dp(100),params.y));
         try{wm.updateViewLayout(bar,params);}catch(RuntimeException e){close();}
     }
@@ -38,13 +39,15 @@ final class FloatControls {
         b.setImageResource(icon);b.setColorFilter(0xffffffff);b.setBackgroundColor(0);
         b.setContentDescription(name);b.setPadding(dp(10),dp(10),dp(10),dp(10));
         b.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        bar.addView(b,dp(46),dp(48));
+        bar.addView(b,dp(45),dp(48));
         b.setOnClickListener(v->{
             if(cmd.equals("close")){enable(false);return;}
             if(cmd.equals("show")){
-                if(bar.getChildCount()>1){bar.removeViews(1,bar.getChildCount()-1);toggle=null;}
+                if(bar.getChildCount()>1){bar.removeViews(1,bar.getChildCount()-1);toggle=null;label=null;}
                 else{
-                    button(android.R.drawable.ic_media_previous,"Anterior","prev");
+                    levelButton("−","Bajar volumen de NyxBox",-5);
+                    label=levelButton("","Cambiar modo juego",0);
+                    levelButton("+","Subir volumen de NyxBox",5);
                     toggle=button(android.R.drawable.ic_media_play,"Reproducir o pausar","toggle");
                     button(android.R.drawable.ic_media_next,"Siguiente","next");
                     button(android.R.drawable.ic_menu_close_clear_cancel,"Desactivar","close");
@@ -55,9 +58,20 @@ final class FloatControls {
             try{d.command(cmd,new JSONObject());}catch(Exception ignored){}
         });return b;
     }
+    private TextView levelButton(String text,String hint,int delta){
+        TextView b=new TextView(d);
+        b.setText(text);b.setContentDescription(hint);b.setGravity(Gravity.CENTER);
+        b.setTextSize(delta==0?13:22);b.setTextColor(0xffffffff);
+        b.setOnClickListener(v->{
+            if(delta!=0)d.mix.adjust(delta);
+            else try{d.mix.update(new JSONObject().put("game",!d.mix.state().getBoolean("game")));}catch(Exception ignored){}
+        });
+        bar.addView(b,dp(45),dp(48));return b;
+    }
     void refresh(){
         if(!outside||d.current().isEmpty()||!enabled()){close();return;}
         if(bar!=null){
+            if(label!=null){label.setText(d.mix.level()+"%");label.setContentDescription("NyxBox "+d.mix.level()+" %, cambiar modo juego");}
             if(toggle!=null)toggle.setImageResource(d.player.getPlayWhenReady()?android.R.drawable.ic_media_pause:android.R.drawable.ic_media_play);
             return;
         }

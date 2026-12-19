@@ -23,7 +23,6 @@ final class HibiRadio implements Player.Listener {
     private int block,played,turn;
     private boolean fetching,interlude,ducked,first,explicit,restoreShuffle,quiet;
     private int restoreRepeat;
-    private float volume;
     private Future<?> work;
     private MediaPlayer voice;
     private JSONObject prefs;
@@ -217,11 +216,10 @@ final class HibiRadio implements Player.Listener {
     }
     // Fade down on the real playback clock. Seeking, pausing or cancelling restores the user's level.
     private boolean fading;
-    private float original;
     private final Runnable blend=this::mix;
     private void resetBlend(){
         deck.main.removeCallbacks(blend);
-        if(fading){player().setVolume(original);fading=false;}
+        if(fading){deck.mix.finish(1);fading=false;}
     }
     private void mix(){
         Player p=player();
@@ -229,8 +227,8 @@ final class HibiRadio implements Player.Listener {
         long left=(long)((p.getDuration()-p.getCurrentPosition())/Math.max(.3f,p.getPlaybackParameters().speed));
         if(left>1400){resetBlend();deck.main.postDelayed(blend,left-1400);return;}
         if(!ducked&&left>0){
-            if(!fading){original=p.getVolume();fading=true;}
-            p.setVolume(original*(.10f+.90f*(float)Math.sin(Math.PI*left/2800.)));
+            fading=true;
+            deck.mix.finish((.10f+.90f*(float)Math.sin(Math.PI*left/2800.)));
         }
         if(left>0)deck.main.postDelayed(blend,50);
     }
@@ -270,8 +268,8 @@ final class HibiRadio implements Player.Listener {
     void silence(){
         generation++;
         if(work!=null){work.cancel(true);work=null;}
-        if(voice!=null){voice.release();voice=null;}
-        if(ducked){player().setVolume(volume);ducked=false;}
+        if(voice!=null){deck.mix.detach(voice);voice.release();voice=null;}
+        if(ducked){deck.mix.speech(1);ducked=false;}
         if(!caption.isEmpty()){caption="";emit();}
     }
     private boolean canSpeak(int ticket,boolean midway){
@@ -302,22 +300,27 @@ final class HibiRadio implements Player.Listener {
                         out.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
                         chosen.attach(deck,out);
                         out.setOnErrorListener((v,w,e)->{if(ticket==generation)silence();return true;});
-                        out.setOnCompletionListener(v->{if(ticket==generation)silence();});
+                        out.setOnCompletionListener(v->{
+                            if(ticket!=generation)return;
+                            deck.mix.detach(v);v.release();voice=null;caption="";emit();
+                            ramp(ticket,0,1,0,540);
+                            deck.main.postDelayed(()->{if(ticket==generation)silence();},560);
+                        });
                         out.setOnPreparedListener(v->{
                             if(ticket!=generation)return;
                             if(!canSpeak(ticket,midway)){silence();return;}
                             try{
                                 int duration=v.getDuration();
-                                volume=player().getVolume();ducked=true;
-                                v.setVolume(volume,volume);
-                                ramp(ticket,1,.19f,0,220);
+                                ducked=true;
+                                deck.mix.attach(v);
+                                ramp(ticket,1,0,0,285);
                                 deck.main.postDelayed(()->{
                                     if(ticket!=generation)return;
                                     if(!canSpeak(ticket,midway)){silence();return;}
                                     try{v.start();caption=chosen.caption;emit();}
                                     catch(RuntimeException failed){silence();}
-                                },175);
-                                ramp(ticket,.19f,1,Math.max(300,duration-220),380);
+                                },300);
+                                
                                 deck.main.postDelayed(()->{if(ticket==generation)silence();},duration+1800);
                             }catch(RuntimeException err){silence();}
                         });
@@ -330,7 +333,7 @@ final class HibiRadio implements Player.Listener {
     private void ramp(int ticket,float a,float b,int delay,int duration){
         for(int i=1;i<=12;i++){
             float value=a+(b-a)*(float)(.5-.5*Math.cos(Math.PI*i/12));
-            deck.main.postDelayed(()->{if(generation==ticket&&ducked)player().setVolume(volume*value);},delay+i*duration/12);
+            deck.main.postDelayed(()->{if(generation==ticket&&ducked)deck.mix.speech(value);},delay+i*duration/12);
         }
     }
 }
