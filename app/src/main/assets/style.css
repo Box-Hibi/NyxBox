@@ -305,9 +305,9 @@ body[data-line=bars] #seek::-webkit-slider-runnable-track{height:17px;-webkit-ma
 .lyricOptions .meta .choice{background:#fff1}.lyricOptions .icon{width:34px}
 #lyricPane{flex:1;min-height:0;height:auto;padding:14vh 3px 27vh;overscroll-behavior:contain;-webkit-mask-image:linear-gradient(transparent,#000 10%,#000 90%,transparent)}
 #lyricPane .lyric{display:block;font-weight:730;font-size:var(--lyricSize);line-height:1.2;letter-spacing:-.035em;color:#ffffff60;width:100%;padding:12px 0;transition:color .42s,filter .4s,opacity .3s,transform .45s;transform:none}
-#lyricPane.soft .distant{filter:blur(1.35px);opacity:.72}
+#lyricPane.soft .distant{opacity:.57}
 #lyricPane .active,#lyricPane .plain{color:white}
-#lyricPane.sweep .active span{color:transparent;background:linear-gradient(90deg,white var(--sung,0%),#ffffff85 calc(var(--sung,0%) + 9%));-webkit-background-clip:text;transition:background .25s}
+
 #lyricPane .plain{font-size:var(--lyricSize);line-height:1.55}
 .lyricFoot{display:flex;gap:18px;align-items:center;justify-content:center;padding:7px 0}
 .lyricFoot .icon:nth-child(2){background:#fff;color:#17171b;width:48px;height:48px}
@@ -496,9 +496,9 @@ body[data-line=wave].isPlaying:not(.still) #seek::-webkit-slider-runnable-track{
 #sheet[data-view=lyrics] header,#sheet[data-view=lyrics] .songHead,.lyricFoot{background:transparent;transition:opacity .35s,transform .42s}
 #sheet.quiet header,#sheet.quiet .songHead,#sheet.quiet .lyricFoot{opacity:0;pointer-events:none;transform:translateY(-12px)}
 #sheet.quiet .lyricFoot{transform:translateY(15px)}
-#sheet.quiet #lyricPane{position:absolute;inset:0 6%;height:100%;padding-top:30vh;padding-bottom:43vh}
+.credits{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:24px 0}.credit{font-size:14px;padding:10px 0;text-decoration:underline;color:white}
 #lyricPane .lyric{color:#ffffffa6}
-#lyricPane .active span{filter:drop-shadow(0 0 14px #fff4)}
+#lyricPane .active span{text-shadow:0 0 14px #fff3;color:var(--ink,white)}
 #lyricPane .subLine{white-space:pre-wrap;display:block;font-size:.59em;line-height:1.38;letter-spacing:-.01em;color:inherit;margin-top:8px;opacity:.86}
 .lyricOptions{max-height:32vh;overflow:auto}
 
@@ -567,7 +567,7 @@ body.still .waitingCat{opacity:1}
 #lyricPane .active .segment{color:#ffffff66}
 #lyricPane .active .segment:after{content:attr(data-ink);position:absolute;inset:0;color:var(--ink);clip-path:inset(-10px var(--edge,100%) -10px -2px);text-shadow:0 0 var(--spread) var(--shine)}
 #lyricPane .active .segment.lifting{transform:translateY(-.07em)}
-#lyricPane.sweep .active span{background-image:linear-gradient(90deg,var(--ink) var(--sung,0%),#ffffff75 calc(var(--sung,0%) + 9%))}
+
 #lyricPane .lyric{padding:14px 0}
 #sheet[data-view=lyrics] .lyricOptions .choices{min-height:43px}
 body.suspended *,body.suspended *:before,body.suspended *:after{animation-play-state:paused!important}

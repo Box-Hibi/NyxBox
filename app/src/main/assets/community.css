@@ -103,3 +103,55 @@ header:has(.libraryTools) h1{font-size:clamp(21px,6.5vw,30px)}
 @keyframes radioBeat{from{transform:rotate(-2deg)}to{transform:rotate(1deg) scale(1.045)}}
 .breakSwitch[hidden]{display:none}
 @media(max-width:355px){.djLead{gap:11px}#airToggle .primary{padding-inline:9px;font-size:14px}}
+
+/* The radio uses the same player, timeline, safe areas and motion preferences. */
+.hero.stationHero{background:radial-gradient(ellipse at 67% 42%,#ffb54a 0,#ff792d 45%,#d44314 92%);color:#fff}
+.hero.stationHero:after{background:linear-gradient(#4d1a0870,transparent 25%,transparent 42%,#50160455 60%,#180c09dc 92%,var(--base))}
+.stationHeroArt{width:min(83vw,44vh,430px);aspect-ratio:1;position:absolute;top:52%;left:62%;transform:translate(-50%,-50%) rotate(8deg);z-index:-2}
+.stationHeroArt .hibiPic,body #player[data-style=radio] #cover .hibiPic{clip-path:var(--ripple);border-radius:0}
+.stationHeroArt .ripples{color:#ffe6ab}
+.stationHero .story{padding-bottom:20px}
+.stationHero .story h1{font-size:clamp(32px,9vw,52px);letter-spacing:-.055em;line-height:1.06;margin:8px 0 14px}
+.stationHero .story .line{margin-top:0}
+.stationHero .kicker{color:white;text-transform:uppercase;font-size:11px;letter-spacing:.14em;font-weight:750;display:flex;align-items:center;gap:8px}
+.stationHero .kicker i,.stationLabel i{width:8px;height:8px;border-radius:50%;background:#ff7538;display:inline-block}
+.stationHero .kicker i{background:#ffd5a5}
+.stationHero .primary{background:white;color:#21140f;font-weight:730;padding:0 22px;border-radius:55px;height:46px}
+.stationOffline{display:flex;align-items:center;gap:14px;padding:8px 18px 8px 9px;background:#ff8c47;color:#291409;border-radius:44px;margin:16px auto;font-weight:730}
+.stationOffline .hibiPic,.miniContent .hibiPic{width:46px;height:46px;flex:none}
+body #player.paper[data-style=radio]{background:radial-gradient(ellipse at 50% 15%,#ffede0,transparent 58%),#faf9f7;--accent:#ac370e}
+.stationLabel{display:flex;align-items:center;justify-content:center;margin:auto;font-size:14px;letter-spacing:.12em;gap:8px;font-weight:820}
+.stationLabel span{border:1px solid #bb4414;border-radius:6px;font-size:10px;line-height:1.5;color:#9f3109;padding:1px 5px;letter-spacing:.035em}
+.radioDisc{grid-area:art;display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;flex:1}
+#player.paper[data-style=radio] #cover{width:min(86vw,calc(100vh - var(--safe) - 431px),46vh,430px);min-width:130px;max-width:100%;margin:0 auto;overflow:visible}
+.radioDisc .ripples{color:#b74213}
+#djStatus{flex:none;min-height:40px;display:flex;align-items:center;justify-content:center;line-height:1.35;font-size:14px;font-weight:600;text-align:center;color:#68544c;width:86%;margin:6px auto;overflow-wrap:anywhere}
+.speakingDj #djStatus{color:#923711}
+#player[data-style=radio] .playerInfo{flex:0 0 auto;min-height:0;gap:5px}
+#player[data-style=radio] .transport{justify-content:space-evenly}
+#player[data-style=radio] .transport .playBtn{background:#ff7334;color:#231711}
+#player[data-style=radio] .transport .icon.active,#player[data-style=radio] .dock .active{color:#a02d0a;background:#ffdfd3}
+#player[data-style=radio] .dock{position:relative;display:flex;align-items:center;border:0;margin:0 4%;padding:14px 0 18px;min-height:72px;gap:2px;flex:none}
+.requestBar{min-width:0;display:flex;align-items:center;flex:1;gap:0;border-radius:40px;background:#ebe8e5}
+.requestBar input{display:block;border:0;background:none;box-shadow:none;margin:0;padding:0;min-width:0;flex:1;color:#211918;font-size:14px;height:46px}
+.requestBar input::placeholder{color:#61534c;opacity:1}
+#player[data-style=radio] .dock .icon{flex:none;width:44px;min-width:44px;height:46px;border-radius:50%}
+#player[data-style=radio] .dock .hibiMic{background:#202021;color:white;width:46px}
+#player[data-style=radio] .dock .recording{background:#b1250e}
+#player[data-style=radio] #systemVoice{position:absolute;bottom:95%;background:#252321;color:white;border-radius:22px;padding:4px}
+.requestBar:focus-within~.icon{display:none}
+#micOptions{padding-block:8px}
+#sheet[data-view=locale] .djOptions{margin:12px 0 22px}
+body.speakingDj:not(.still,.suspended) .radioDisc .ripples{animation:radioBeat 700ms ease-in-out infinite alternate}
+@media(max-height:680px) and (orientation:portrait){
+ #player.paper[data-style=radio] #cover{width:min(65vw,calc(100vh - var(--safe) - 368px))}
+ #player[data-style=radio] .dock{padding-block:6px;min-height:58px}
+ #player[data-style=radio] .artist{line-height:25px;min-height:25px}
+ #djStatus{font-size:13px;margin-block:2px}
+}
+@media(orientation:landscape) and (max-height:570px){
+ #player.paper[data-style=radio] #cover{width:min(98%,53vh)}
+ #player[data-style=radio] .dock{padding:2px;min-height:52px;margin:0}
+ #player[data-style=radio] .requestBar~.icon{width:40px;min-width:40px}
+ #djStatus{font-size:12px;min-height:30px;margin:0}
+}

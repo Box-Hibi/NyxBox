@@ -286,7 +286,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             io.execute(()->{
                                 try{
                                     if(download)LocalDictation.install(getApplicationContext(),lang);
-                                    event("micModel",lang+(LocalDictation.ready(this,lang)?"-ready":"-missing"));
+                                    event("micModel",lang+(LocalDictation.ready(MainActivity.this,lang)?"-ready":"-missing"));
                                 }catch(Exception|LinkageError ex){event("micModel",lang+"-error");}
                             });
                         }
