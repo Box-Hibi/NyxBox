@@ -83,14 +83,14 @@ function hibiPanel(){
  <h3 class="djCommentTitle">Comentarios</h3>
  <div class="djOptions" role="group" aria-label="Comentarios de Hibi">${variants('djComment')}</div>
  <p class="djHint" id="commentHint">${commentHint[db.hibiComment||'radio']}</p>
- ${B('djBreaks','Durante la canción<span></span>','breakSwitch','','Permitir comentarios durante la canción').replace('<button ','<button role="switch" aria-checked="'+(db.hibiBreaks!==false)+'" ')}
+ ${B('djBreaks','Durante la canción<span></span>','breakSwitch','','Permitir comentarios durante la canción').replace('<button ','<button role="switch" '+((db.hibiComment||'radio')==='radio'?'':'hidden ')+'aria-checked="'+(db.hibiBreaks!==false)+'" ')}
  <div class="line"><h3 class="grow">Portada y botón</h3>${B('choosePicture','Mi foto','djPreview','hibi','Elegir foto de la galería')}</div>
  <div class="djOptions">${variants('djLook')}</div>
  <p class="sub">El micrófono solo se activa al tocarlo. Tu historial y la voz de Hibi se procesan en el teléfono. Para buscar fuera de tu biblioteca se envía el título al catálogo.</p>`)
 }
 function suggestions(){
  const names=[...new Set([current(),...db.likes,...db.history,...feedTracks()].map(t=>t?.artist?.split(/,| & /)[0]).filter(a=>a&&a.length<28&&a!=='Artista'))];
- return ['Sorpréndeme',...names.slice(0,3).map(a=>'Algo de '+a)]
+ return ['Sorpréndeme',...names.slice(0,2).map(a=>'Algo de '+a),'Para entrenar','Algo tranquilo','Para estudiar']
 }
 function leaveHibi(){send('leaveHibi')}
 const hibiSpeakers={pulso:'Pulso',dora:'Dora',alex:'Alex'},hibiComments={radio:'Radio',ask:'A pedido',off:'Sin voz'};
@@ -115,7 +115,7 @@ function requestHibi(query='',preview=false){
  const cues=preview?[]:songs.slice(0,55).map(t=>{const {reason,previous}=hibiContext(t);return {id:t.id,reason,previous}});
  const prefs=hibiContext(songs[0]);
  $('#djStatus').textContent='Preparando…';
- send('hibi',{query,...prefs,current:current()?.id||'',cues,songs:preview?songs.slice(0,1):songs,provider:db.src,online:navigator.onLine!==false,preview})
+ send('hibi',{query,...prefs,current:current()?.id||'',recent:db.history.slice(0,16).map(t=>t.id),cues,songs:preview?songs.slice(0,1):songs,provider:db.src,online:navigator.onLine!==false,preview})
 }
 const hibiControls={
  djLook:['hibiLook',hibiLooks,'pulse'],djMood:['hibiMood',hibiMoods,'natural'],
@@ -132,12 +132,13 @@ function hibiChange(key,value){
  }
  if(key==='djComment'){
   $('#commentHint').textContent=commentHint[value];
+  $('.breakSwitch').hidden=value!=='radio';
   $('#airToggle').innerHTML=radioButtons();
   if(value!=='radio'){setAir({active:false});send('stopHibiRadio');$('#djStatus').textContent='¿Qué te apetece escuchar?'}
  }
  if(air)send('hibiSettings',hibiContext());
  save();
- for(const el of $('#sheet [data-do='+key+']')){
+ for(const el of $$('#sheet [data-do='+key+']')){
   const active=el.dataset.a===value;
   el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active))
  }

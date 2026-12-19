@@ -309,6 +309,7 @@ const assert = require('node:assert/strict');
     assert.ok(await value(()=>commandsSent.filter(([k])=>k==='hibi').at(-1)[1].preview));
     await click('djComment','off');
     assert.equal(await page.locator('[data-do=djComment][data-a=off]').getAttribute('aria-pressed'),'true');
+    assert.equal(await page.locator('.breakSwitch').isHidden(),true);
     await click('djComment','radio');
     await call('hibiAir',{active:true,caption:'Va la siguiente'});
     assert.equal(await page.locator('#djStatus').innerText(),'Va la siguiente');
