@@ -1,3 +1,21 @@
+# Verificación de NyxBox 1.9.0 · Pulso
+
+[Pruebas y archivos de GitHub Actions](https://github.com/Box-Hibi/NyxBox/actions/runs/50516995126) del [código del instalador](https://github.com/Box-Hibi/NyxBox/commit/2617c87f58711a19692e5187923def16d57faeed). Código de versión 11. La APK de prueba usa `io.github.boxhibi.nyxbox.preview.pulso` para convivir con las ediciones anteriores sin sustituir sus datos.
+
+| Prueba | Resultado y límites |
+| --- | --- |
+| HibiCheck | Órdenes en español, artista sin verbo, «Pon algo de Bad Bunny», «Bad Boni», negaciones y mezclas para entrenar o relajarse. Se comprobaron las frases que recibe Kokoro y la separación de las peticiones literales. |
+| Playwright | Al abrir el panel no se inició música. Se comprobó la portada Pulso, el indicador de emisión, el interruptor de comentarios, el cambio de voz y la exclusión de una reproducción reciente con alternativas. Se probaron los tres botones de Biblioteca y se simularon el progreso y la revisión de playlists de ambos servicios. |
+| Android 15 | Se sintetizó una presentación con Pulso, Dora y Alex. Se verificaron el descenso del volumen mientras hablaba Hibi, la recuperación al pausar a través de MediaSession, el comentario en el cambio automático y la salida de radio sin detener la canción. Se usaron pistas de prueba y una caché de voz preparada en el emulador. |
+| Playlists | Se verificaron el formato de enlaces, los créditos, la exclusión de otro artista y el orden. En el emulador se procesaron las páginas públicas de Spotify Top 50 Ecuador (50 entradas) y Apple Music Top 100 Ecuador (100 entradas). Se encontró una coincidencia por título y artista en una consulta en vivo para el primer tema de prueba. El conteo de entradas no equivale a importar ni escuchar todas las canciones. |
+| Reproductor | Firma de APK, MediaSession, recuperación después de un error de red, posición, saltos y descargas de prueba. |
+
+La muestra de voz se generó con datos de ejemplo. El emulador funciona sin salida de audio. La sensación de naturalidad, el dictado con micrófono real, el consumo con pantalla apagada y el comportamiento con Bluetooth en móviles de gama baja requieren pruebas en el dispositivo. La app puede omitir una locución tardía en lugar de retener la música. Las vistas públicas de playlists no garantizan acceso a todas las pistas.
+
+SHA-256 de `NyxBox-1.9.0-prueba.apk` — `5392b988a6add60bbd83eff13202561b4b894ee24edc2a14f1dc129a559b9b79`.
+
+---
+
 # Verificación de NyxBox 1.8.1
 
 Código de versión 10. [Compilación y pruebas en GitHub Actions](https://github.com/Box-Hibi/NyxBox/actions/runs/50458674429) del [código del instalador](https://github.com/Box-Hibi/NyxBox/commit/aff2a89380503385187f45e6db9fe7a98c2d4199). La edición **NyxBox Hibi** usa `io.github.boxhibi.nyxbox.preview.hibi` y la autoridad de archivos `io.github.boxhibi.nyxbox.preview.hibi.share`. La edición 1.8.0 utiliza `io.github.boxhibi.nyxbox.preview` y su propio proveedor de archivos. El cambio de identificador separa las dos bibliotecas y permite conservar la app anterior aunque las firmas de los ejecutores sean diferentes.
