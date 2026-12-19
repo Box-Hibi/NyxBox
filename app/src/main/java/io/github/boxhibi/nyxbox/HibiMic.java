@@ -61,6 +61,7 @@ final class HibiMic {
             try{old.cancel();}catch(RuntimeException ignored){}
             try{old.destroy();}catch(RuntimeException ignored){}
             host.hibi.restoreVolume();
+            if(host.deck!=null)host.deck.radio.quiet(false);
         }
         host.event("hibiListening",false);
         if(!message.isEmpty())host.hibi.status(message);
@@ -115,6 +116,7 @@ final class HibiMic {
                     if(!words.isEmpty())host.event("hibiHeard",words);
                 }
             });
+            host.deck.radio.quiet(true);
             host.hibi.lowerVolume(.05f);
             host.event("hibiListening",true);
             host.hibi.status("Abriendo el micrófono…");

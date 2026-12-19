@@ -111,6 +111,15 @@ final class PublicPlaylist {
         if(song.isEmpty()||artist.isEmpty()||song.length()>180||artist.length()>220||entries.size()>=500)return;
         entries.add(new String[]{song,artist});
     }
+    static JSONObject resolve(String title,String artist)throws Exception{
+        String q=title+" "+artist.split(",| & ",2)[0];
+        try{
+            JSONObject song=choose(title,artist,Catalog.search(q,"yt","song"));
+            if(song!=null)return song;
+        }catch(Exception ignored){}
+        if(Thread.currentThread().isInterrupted())return null;
+        return choose(title,artist,MusicFeed.songsFor(q));
+    }
     static JSONObject choose(String title,String credit,JSONArray tracks){
         String primary=credit.split("\\s*(?:,| & | feat\\. | x )\\s*",2)[0];
         String artist=HibiWords.clean(primary);

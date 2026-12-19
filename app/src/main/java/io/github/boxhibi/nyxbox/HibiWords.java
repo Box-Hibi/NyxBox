@@ -47,7 +47,22 @@ final class HibiWords {
            .replaceFirst("^(?:ponme |pon |busca |quiero escuchar |recomiendame )","")
            .replaceFirst("^(?:una |algo |musica |canciones |una cancion )de ","")
            .replaceFirst(" por favor$","").trim();
-        return t.isEmpty()?q:t;
+        return switch(t){
+            case "bad boni","bad bani","bad buni","bad buny","bat bunny","bad bunny oficial"->"bad bunny";
+            case "anuel doble a","anuel a a"->"anuel aa";
+            default->t.isEmpty()?q:t;
+        };
+    }
+    static String theme(String raw){
+        String q=clean(raw).replaceFirst("^(?:(?:oye|dj|hibi|por favor|pon|ponme|quiero|escuchar|reproduce|busca|musica|algo|una mezcla|canciones) +)*","").replaceFirst(" por favor$","");
+        return switch(q){
+            case "para entrenar","de gimnasio","para el gym","para hacer ejercicio","para correr"->"música para entrenar";
+            case "para estudiar","para concentrarme","para leer"->"instrumental para estudiar";
+            case "tranquilo","tranquila","para relajarme","relajante","tranqui"->"música tranquila";
+            case "para bailar","de fiesta","para una fiesta"->"fiesta latina";
+            case "rock","rock en espanol","reggaeton","salsa","bachata","hip hop","metal","pop latino","reggaeton de los 2000"->q;
+            default->"";
+        };
     }
     static boolean artistRequest(String raw){
         return clean(raw).matches(".*\\b(?:una|algo|musica|canciones|cancion|tema|temas|lo mejor|lo nuevo) de .+")
@@ -57,7 +72,7 @@ final class HibiWords {
         String q=clean(raw);
         if(q.isEmpty())return false;
         String a=clean(artist).replaceFirst(" (?:topic|oficial|official|vevo)$","");
-        if(q.equals(a))return true;
+        if(q.equals(a)||q.equals("anuel")&&a.equals("anuel aa"))return true;
         for(String credit:artist.split("(?i)\\s*(?:,|&|;|\\s+(?:feat\\.?|ft\\.?|x|y|con)\\s+)\\s*"))
             if(clean(credit).equals(q))return true;
         return false;

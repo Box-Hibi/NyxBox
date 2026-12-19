@@ -1,10 +1,20 @@
-# NyxBox 1.8.1
+# NyxBox 1.9.0
 
 Reproductor para Android con interfaz en español, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. NyxBox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
 
 [Mapa de pantallas y comparación con Mochy](docs/EXPERIENCIA.md) · [Pruebas y limitaciones](docs/PRUEBAS.md) · [Licencia](LICENSE)
 
-## DJ Hibi en la 1.8.1
+## DJ Hibi · Pulso
+
+Toca el gato naranja en el reproductor para abrir el panel sin cambiar de canción. Pulsa **Iniciar radio** para dejar que Hibi programe música o escribe o dicta un título, un artista o una petición como «Pon algo de Bad Bunny». **Cambiar de aire** vuelve a elegir dando menos peso al artista actual. La × junto a ese botón apaga la radio. La × superior cierra el panel y deja la sesión en marcha.
+
+- **Radio** prepara cuatro pistas por adelantado en la cola. Reduce el peso de las últimas 16 canciones y separa artistas cuando hay alternativas. Un pedido de artista puede agrupar hasta cuatro de sus canciones. La lista de sugerencias se nutre de las pistas disponibles, las favoritas y el historial. Si quedan pocas opciones, se pueden buscar pistas relacionadas con la que suena. La sesión termina si no hay más canciones disponibles o al elegir otra cola.
+- **Peticiones** reconoce nombres sueltos, órdenes de transporte y algunos ambientes, entre ellos «Para entrenar», «Algo tranquilo» y «Para estudiar». Los ambientes consultan playlists del catálogo en línea. Si la búsqueda no da resultados, el panel informa del problema. No hay una conversación generativa abierta.
+- **Locución** comienza sobre la música. Hibi baja y recupera el volumen del reproductor. Si una síntesis llega demasiado tarde, se omite. **Durante la canción** permite comentarios breves cerca de la mitad de una canción de al menos 105 segundos, como máximo una de cada tres. Se puede desactivar sin perder las presentaciones.
+- **Pulso** es la portada y la voz inicial. La nueva voz mezcla dos perfiles de Kokoro, Dora y Heart, con fonemas en español. Puedes comparar Pulso, Dora y Alex con **Probar voz**. La síntesis es local. El reconocimiento depende de los idiomas instalados en Android. La oreja, los bigotes y el indicador de actividad se animan solo mientras se usa el panel, respetando el ajuste de movimiento.
+- La radio se ejecuta en el servicio de reproducción. Puede continuar al apagar la pantalla. El micrófono solo se activa al pulsar su botón. **A pedido** y **Sin voz** conservan la reproducción habitual. La aplicación no necesita una cuenta de Spotify para este modo.
+
+## Historial · DJ Hibi en la 1.8.1
 
 Abre **Perfil → DJ Hibi**. Puedes comparar **Dora** y **Alex** con **Probar voz**, sin cambiar de canción. El timbre es independiente de los estilos **Natural**, **Suave** y **Enérgica**. Ambos usan Kokoro-82M y se incluyen en la aplicación. El archivo de la segunda voz añade unos 522 kB antes de comprimir.
 
@@ -38,9 +48,9 @@ La selección de voz, estilo, portada integrada y comentarios se incluye en las 
 
 ### Probar en paralelo
 
-El flujo [NyxBox Android](https://github.com/Box-Hibi/NyxBox/actions/workflows/nyxbox.yml) usa `-PnyxPreview -PnyxHibiTrial` para crear **NyxBox Hibi** con el identificador `io.github.boxhibi.nyxbox.preview.hibi`, SDK 36 y firma de prueba. La puedes instalar junto a NyxBox y NyxBox Prueba 1.8.0. La variante de prueba habitual sigue disponible con `-PnyxPreview` y la compilación normal conserva el identificador original y el SDK 37.
+El flujo [NyxBox Android](https://github.com/Box-Hibi/NyxBox/actions/workflows/nyxbox.yml) usa `-PnyxPreview -PnyxHibiTrial` para crear **NyxBox Pulso** con el identificador `io.github.boxhibi.nyxbox.preview.pulso`, SDK 36 y firma de prueba. La puedes instalar junto a NyxBox, NyxBox Prueba 1.8.0 y NyxBox Hibi 1.8.1. La variante de prueba habitual sigue disponible con `-PnyxPreview` y la compilación normal conserva el identificador original y el SDK 37.
 
-Las bibliotecas están separadas. Si quieres llevar tus favoritas a Hibi, abre **Perfil → Datos y almacenamiento → Exportar copia JSON** en la aplicación anterior. En NyxBox Hibi abre la misma pantalla y elige **Importar copia JSON**. La copia de la 1.8.0 incluye playlists, favoritos, letras y preferencias. El historial y las descargas permanecen en la aplicación anterior. Elige un nombre en la nueva edición y escucha música para que Hibi vaya conociendo tus gustos.
+Las bibliotecas están separadas. Si quieres llevar tus favoritas a Pulso, abre **Perfil → Datos y almacenamiento → Exportar copia JSON** en la aplicación anterior. En NyxBox Pulso abre la misma pantalla y elige **Importar copia JSON**. La copia de la 1.8.0 incluye playlists, favoritos, letras y preferencias. El historial y las descargas permanecen en la aplicación anterior. Elige un nombre en la nueva edición y escucha música para que Hibi vaya conociendo tus gustos.
 
 ## Novedades de la 1.6.0
 
@@ -104,7 +114,9 @@ Al añadir una pista a favoritos, el gato enamorado aparece unos instantes. El g
 
 ## Importar playlists
 
-En **Biblioteca → Importar playlist**, pega la dirección pública de una colección de YouTube, YouTube Music, SoundCloud o Bandcamp. Revisa el nombre y la portada y pulsa **Crear playlist**. El catálogo puede limitar las páginas disponibles. Spotify no está conectado. La recuperación de copias JSON está en Perfil.
+En **Biblioteca**, pulsa el botón de enlace junto a la lupa para importar. El signo + sigue permitiendo crear playlists. Se admiten enlaces públicos de YouTube, YouTube Music, SoundCloud y Bandcamp.
+
+También puedes pegar una dirección de playlist de `open.spotify.com` o `music.apple.com`. Se leen las canciones visibles de la página pública. La búsqueda comprueba el título y el artista contra el catálogo reproducible de NyxBox y conserva el orden de las coincidencias. Puedes detener la búsqueda y usar los resultados encontrados, revisar el nombre o editar la portada antes de guardar. El proceso no transmite audio de Spotify o Apple, no inicia sesión y no sincroniza cambios futuros. Las vistas públicas pueden estar incompletas, cambiar de formato o dejar de funcionar. Las playlists privadas y los enlaces acortados no se admiten. La recuperación de copias JSON sigue en Perfil.
 
 ## Compilar
 
@@ -125,7 +137,7 @@ En Windows, después del paso de Node, ejecuta `gradlew.bat :app:assembleDebug`.
 | --- | --- |
 | MainActivity | WebView con recursos locales, selector de documentos, gestión de ventanas, mensajes entre interfaz y servicio y superficie de vídeo. |
 | Deck | Servicio Media3, ExoPlayer, cola, sesión, efectos, descargas en serie y registro de escucha. |
-| Hibi, HibiWords, HibiMic, HibiVoice y Dora | Órdenes y búsquedas, micrófono por toque, locución en español, control del volumen y síntesis local con ONNX Runtime. |
+| Hibi, HibiRadio, HibiWords, HibiMic, HibiVoice y Dora | Órdenes y búsquedas, micrófono por toque, locución en español, control del volumen y síntesis local con ONNX Runtime. |
 | Community y ShareFile | Catálogo público, flujos de Discord y archivos JSON de solo lectura. |
 | MusicFeed | Lectura de secciones públicas, colecciones y radio de YouTube Music. |
 | Catalog | Búsqueda de metadatos, resolución temporal de transmisiones y consulta de letras. |

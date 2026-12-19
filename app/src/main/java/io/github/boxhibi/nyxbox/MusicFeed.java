@@ -121,6 +121,16 @@ final class MusicFeed {
         }
         return "";
     }
+    static JSONArray songsFor(String query)throws Exception{
+        JSONObject root=request("search",new JSONObject().put("query",query));
+        JSONArray out=new JSONArray();Set<String> ids=new HashSet<>();
+        for(JSONObject row:find(root,"musicResponsiveListItemRenderer")){
+            JSONObject track=item(row);
+            if(track!=null&&"song".equals(track.optString("kind"))&&ids.add(track.getString("id")))out.put(track);
+            if(out.length()>=24)break;
+        }
+        return out;
+    }
     static JSONArray radio(String video) throws Exception {
         if(!video.matches("[A-Za-z0-9_-]{11}"))throw new IOException("Pista no válida");
         JSONObject root=request("next",new JSONObject().put("videoId",video).put("playlistId","RDAMVM"+video)

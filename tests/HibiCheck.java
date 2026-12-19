@@ -21,11 +21,17 @@ public final class HibiCheck {
             assert HibiWords.literal(phrase).equals("bad bunny"):phrase+" -> "+HibiWords.literal(phrase);
             assert HibiWords.shortcut(phrase).isEmpty();
         }
+        assert HibiWords.literal("Pon algo de Bad Boni").equals("bad bunny");
+        assert HibiWords.artistIs("Anuel","Anuel AA");
         assert !HibiWords.artistIs("bad bunny","Anuel AA");
         assert HibiWords.artistIs("bad bunny","Bad Bunny - Topic");
         assert HibiWords.artistIs("bad bunny","Feid, Bad Bunny");
         assert HibiWords.artistRequest("Pon algo de Bad Bunny");
         assert HibiWords.literal("Siguiente canción").isEmpty();
+        assert HibiWords.theme("Pon música para entrenar").equals("música para entrenar");
+        assert HibiWords.theme("Algo tranquilo").equals("música tranquila");
+        assert HibiWords.theme("Pon algo de Bad Bunny").isEmpty();
+        assert HibiVoice.knownArtist("bad bunny");
         for(int i=0;i<20;i++){
             var intro=HibiVoice.onAir("Me Rehúso","Danny Ocean","natural",i,i%3==0);
             assert intro.ipa.length()>3&&intro.ipa.length()<200;

@@ -165,13 +165,21 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             var matches=new JSONArray().put(new JSONObject().put("id",ID).put("kind","song").put("artist","Danny Ocean").put("title","Sol"));
             if(PublicPlaylist.choose("Sol","Danny Ocean",matches)==null||PublicPlaylist.choose("Sol","Anuel AA",matches)!=null)throw new AssertionError("Cruce por artista");
             String lists="";
+            String[] example=null;
             for(String site:new String[]{"spotify","apple"}){
                 File html=new File(app.getCacheDir(),site+".html");
                 if(!html.isFile()||html.length()<100)continue;
                 try{
                     PublicPlaylist pl=PublicPlaylist.parse(new String(java.nio.file.Files.readAllBytes(html.toPath()),"UTF-8"),site.equals("spotify"));
                     lists+=" "+site+"="+pl.entries.size();
+                    if(example==null)example=pl.entries.get(0);
                 }catch(Exception unavailable){lists+=" "+site+"=unavailable";}
+            }
+            if(example!=null){
+                try{
+                    var resolved=PublicPlaylist.resolve(example[0],example[1]);
+                    lists+=resolved==null?" liveMatch=none":" liveMatch=ok";
+                }catch(Exception ignored){lists+=" liveMatch=unavailable";}
             }
             var intro=HibiVoice.introduce("Joshua","natural","like",14,0,"Me Rehúso","Danny Ocean","",true);
             var firstVoice=Dora.synthesize(app,intro,"dora");
@@ -181,6 +189,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             if(firstVoice.equals(secondVoice)||firstVoice.length()<24044||secondVoice.length()<24044||
                 Arrays.equals(java.nio.file.Files.readAllBytes(firstVoice.toPath()),java.nio.file.Files.readAllBytes(secondVoice.toPath())))
                 throw new AssertionError("Las dos voces deben producir audio diferente");
+            java.nio.file.Files.copy(pulso.toPath(),new File(app.getCacheDir(),"test-pulso.wav").toPath(),java.nio.file.StandardCopyOption.REPLACE_EXISTING);
             android.util.Log.i("HibiTest","Dora "+firstVoice.length()+" bytes, Alex "+secondVoice.length()+" bytes");
 
             ui(()->{deck.automatic=false;return null;});

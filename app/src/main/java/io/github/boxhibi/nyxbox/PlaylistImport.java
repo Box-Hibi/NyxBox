@@ -30,8 +30,7 @@ final class PlaylistImport {
                     active.add(cache.computeIfAbsent(key,s->pool.submit(()->{
                         if(serial!=job||Thread.currentThread().isInterrupted())return null;
                         try{
-                            String q=title+" "+artist.split(",| & ",2)[0];
-                            return PublicPlaylist.choose(title,artist,Catalog.search(q,"yt","song"));
+                            return PublicPlaylist.resolve(title,artist);
                         }catch(Exception|LinkageError ignore){return null;}
                     })));
                 }

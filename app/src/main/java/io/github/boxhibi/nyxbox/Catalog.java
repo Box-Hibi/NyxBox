@@ -123,6 +123,20 @@ final class Catalog extends Downloader {
     static JSONArray query(StreamingService p,String q,String filter) throws Exception {
         return items(SearchInfo.getInfo(p,p.getSearchQHFactory().fromQuery(q,Collections.singletonList(filter),"")).getRelatedItems());
     }
+    static JSONArray themed(String query)throws Exception{
+        JSONArray lists=search(query,"yt","list");
+        for(int i=0;i<Math.min(4,lists.length());i++){
+            JSONObject result=lists.getJSONObject(i);
+            String url=result.optString("id");
+            if(!"list".equals(result.optString("kind"))||!supported(url))continue;
+            try{
+                var info=PlaylistInfo.getInfo(NewPipe.getServiceByUrl(url),url);
+                JSONArray tracks=items(info.getRelatedItems());
+                if(tracks.length()>0)return tracks;
+            }catch(Exception ignored){}
+        }
+        return new JSONArray();
+    }
     static JSONObject artistMeta(String url) throws Exception {
         if(!supported(url))throw new IOException();
         ChannelInfo channel=ChannelInfo.getInfo(NewPipe.getServiceByUrl(url),url);

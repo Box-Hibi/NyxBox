@@ -20,7 +20,8 @@ final class HibiRadio implements Player.Listener {
     private final Map<String,JSONObject> context=new HashMap<>();
     private volatile int generation;
     private int block,played,turn;
-    private boolean fetching,interlude,ducked,first,explicit;
+    private boolean fetching,interlude,ducked,first,explicit,restoreShuffle,quiet;
+    private int restoreRepeat;
     private float volume;
     private Future<?> work;
     private MediaPlayer voice;
@@ -37,25 +38,30 @@ final class HibiRadio implements Player.Listener {
         try{for(String key:new String[]{"speaker","mood","breaks"})if(settings.has(key))prefs.put(key,settings.get(key));}
         catch(Exception ignored){}
         if(!prefs.optBoolean("breaks",true))deck.main.removeCallbacks(middle);
+        else scheduleMiddle();
     }
     void begin(JSONObject args,JSONObject pick,boolean request)throws Exception{
         stop();
-        prefs=args;first=true;explicit=request;played=0;
+        prefs=new JSONObject();
+        for(String key:new String[]{"name","speaker","mood","breaks","online","provider","reason"})if(args.has(key))prefs.put(key,args.get(key));
+        first=true;explicit=request;played=0;
         turn=deck.getSharedPreferences("hibi",0).getInt("radioTurn",0);
         JSONArray cues=args.optJSONArray("cues");
         if(cues!=null)for(int i=0;i<cues.length();i++){
             JSONObject cue=cues.optJSONObject(i);
             if(cue!=null)context.put(cue.optString("id"),cue);
         }
+        String currentId=deck.current();
         if(!reserve(pick))throw new IllegalArgumentException("Pista no válida");
-        seen.add(args.optString("current"));
+        if(!currentId.isEmpty())seen.add(currentId);
         offer(args.optJSONArray("matches"));
         offer(args.optJSONArray("songs"));
         Player p=player();
         int pos=p.getMediaItemCount()==0?0:p.getCurrentMediaItemIndex()+1;
         MediaItem selected=deck.item(pick,false);
-        if(p.getShuffleModeEnabled())p.setShuffleModeEnabled(false);
-        if(p.getRepeatMode()!=Player.REPEAT_MODE_OFF)p.setRepeatMode(Player.REPEAT_MODE_OFF);
+        restoreShuffle=p.getShuffleModeEnabled();restoreRepeat=p.getRepeatMode();
+        if(restoreShuffle)p.setShuffleModeEnabled(false);
+        if(restoreRepeat!=Player.REPEAT_MODE_OFF)p.setRepeatMode(Player.REPEAT_MODE_OFF);
         p.addMediaItem(pos,selected);
         p.seekToDefaultPosition(pos);
         deck.play();
@@ -116,6 +122,8 @@ final class HibiRadio implements Player.Listener {
         cut();
         if(active){
             active=false;Player p=player();p.removeListener(this);
+            if(restoreShuffle&&!p.getShuffleModeEnabled())p.setShuffleModeEnabled(true);
+            if(restoreRepeat!=Player.REPEAT_MODE_OFF&&p.getRepeatMode()==Player.REPEAT_MODE_OFF)p.setRepeatMode(restoreRepeat);
             for(int i=p.getMediaItemCount()-1;i>p.getCurrentMediaItemIndex();i--){
                 if(own(i))p.removeMediaItem(i);
             }
@@ -153,7 +161,7 @@ final class HibiRadio implements Player.Listener {
     }
     private void intro(){
         waiting=false;
-        if(!active||!player().isPlaying()||deck.videoOpen())return;
+        if(!active||quiet||!player().isPlaying()||deck.videoOpen())return;
         try{
             JSONObject song=deck.at(player().getCurrentMediaItemIndex());
             JSONObject cue=context.getOrDefault(deck.current(),new JSONObject());
@@ -167,7 +175,7 @@ final class HibiRadio implements Player.Listener {
     }
     private void scheduleMiddle(){
         deck.main.removeCallbacks(middle);
-        if(!active||played%3!=2||interlude||!prefs.optBoolean("breaks",true)||!player().isPlaying())return;
+        if(!active||quiet||played%3!=2||interlude||!prefs.optBoolean("breaks",true)||!player().isPlaying())return;
         long length=player().getDuration();
         if(length<105000)return;
         long left=length/2-player().getCurrentPosition();
@@ -175,7 +183,7 @@ final class HibiRadio implements Player.Listener {
     }
     private final Runnable middle=this::halfway;
     private void halfway(){
-        if(!active||interlude||!player().isPlaying()||video()||voice!=null)return;
+        if(!active||quiet||interlude||!player().isPlaying()||video()||voice!=null)return;
         long position=player().getCurrentPosition(),length=player().getDuration();
         if(position<35000||length-position<32000)return;
         interlude=true;
@@ -185,6 +193,10 @@ final class HibiRadio implements Player.Listener {
         }catch(Exception ignored){}
     }
     private boolean video(){return deck.videoOpen();}
+    void quiet(boolean value){
+        quiet=value;
+        if(value)cut();else if(active)scheduleMiddle();
+    }
     private void cut(){
         deck.main.removeCallbacks(middle);silence();
     }
@@ -196,7 +208,7 @@ final class HibiRadio implements Player.Listener {
         if(!caption.isEmpty()){caption="";emit();}
     }
     private boolean canSpeak(int ticket,boolean midway){
-        return ticket==generation&&active&&player().isPlaying()&&!deck.videoOpen()&&
+        return ticket==generation&&active&&!quiet&&player().isPlaying()&&!deck.videoOpen()&&
             (midway?player().getDuration()-player().getCurrentPosition()>22000:player().getCurrentPosition()<13500);
     }
     private void talk(HibiVoice line,boolean midway){

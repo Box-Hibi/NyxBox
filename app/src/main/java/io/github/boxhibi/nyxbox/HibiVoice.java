@@ -90,6 +90,12 @@ final class HibiVoice {
             default->"";
         };
     }
+    static boolean knownArtist(String name){
+        return switch(name){
+            case "me rehuso","todo fue","la cancion","ojitos lindos"->false;
+            default->!known(name).isEmpty();
+        };
+    }
     private static Part credit(String raw){
         if(raw==null||raw.length()>120)return NONE;
         String s=raw.trim().replaceAll("\\s+"," ").replaceFirst("(?i) - topic$","").trim();

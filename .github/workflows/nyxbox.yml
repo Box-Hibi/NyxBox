@@ -116,7 +116,19 @@ jobs:
           adb shell am force-stop "$pkg"
           adb shell am instrument -w "$pkg.test/io.github.boxhibi.nyxbox.PlaybackCheck" | tee /tmp/check
           grep 'OK: MediaSession' /tmp/check
+          adb exec-out run-as "$pkg" cat cache/test-pulso.wav > DJ-Hibi-Pulso.wav
+          python3 - <<'PY'
+          import wave
+          with wave.open("DJ-Hibi-Pulso.wav") as f:
+              assert f.getframerate() == 24000 and f.getnchannels() == 1
+              print("Pulso WAV", f.getnframes() / f.getframerate())
+          PY
           adb emu kill
+      - uses: actions/upload-artifact@v7
+        with:
+          archive: false
+          path: DJ-Hibi-Pulso.wav
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
