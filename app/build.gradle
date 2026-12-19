@@ -2,12 +2,14 @@ apply plugin: 'com.android.application'
 
 android {
     namespace 'io.github.boxhibi.nyxbox'
-    compileSdk 37
+    compileSdk (project.hasProperty('nyxPreview') ? 36 : 37)
     defaultConfig {
         applicationId "io.github.boxhibi.nyxbox"
         testInstrumentationRunner "io.github.boxhibi.nyxbox.PlaybackCheck"
         minSdk 26
         targetSdk 36
+        manifestPlaceholders = [nyxLabel: project.hasProperty('nyxPreview') ? 'NyxBox Prueba' : 'NyxBox']
+        if(project.hasProperty('nyxPreview')) applicationIdSuffix ".preview"
         versionCode 8
         versionName "1.7.0"
     }

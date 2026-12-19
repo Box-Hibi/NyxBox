@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW"/>
     <queries><package android:name="com.discord"/></queries>
-    <application android:icon="@mipmap/launcher" android:label="NyxBox" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/NyxTheme">
+    <application android:icon="@mipmap/launcher" android:label="${nyxLabel}" android:allowBackup="false" android:usesCleartextTraffic="false" android:theme="@style/NyxTheme">
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTop"
             android:configChanges="screenSize|smallestScreenSize|orientation|keyboardHidden|uiMode"
             android:windowSoftInputMode="adjustResize">
@@ -22,7 +22,7 @@
                 <data android:scheme="io.github.boxhibi.nyxbox" android:host="discord" android:path="/callback"/>
             </intent-filter>
         </activity>
-        <provider android:name=".ShareFile" android:authorities="io.github.boxhibi.nyxbox.share" android:exported="false" android:grantUriPermissions="true">
+        <provider android:name=".ShareFile" android:authorities="${applicationId}.share" android:exported="false" android:grantUriPermissions="true">
         </provider>
         <service android:name=".Deck" android:exported="true" android:foregroundServiceType="mediaPlayback">
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService"/></intent-filter>

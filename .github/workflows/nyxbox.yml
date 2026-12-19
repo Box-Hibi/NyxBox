@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save playwright@1.55.1
-      - run: CHROME_BIN=$(which google-chrome) node tests/interface.cjs
+      - run: NYX_TEST_PREVIEW=1 CHROME_BIN=$(which google-chrome) node tests/interface.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -43,11 +43,14 @@ jobs:
           node-version: 22
       - name: Android SDK
         run: |
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37" "build-tools;36.0.0" "ndk;27.0.12077973"
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" "ndk;27.0.12077973"
       - name: Prepare local engines
         run: ANDROID_NDK_HOME="$ANDROID_HOME/ndk/27.0.12077973" node tools/prepare.mjs
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.14.3
       - name: Build
-        run: bash gradlew :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+        run: gradle -PnyxPreview :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
       - name: Verify APK
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk NyxBox-1.7.0-prueba.apk
