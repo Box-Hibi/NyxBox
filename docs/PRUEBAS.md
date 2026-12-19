@@ -1,3 +1,21 @@
+# Verificación de NyxBox 1.8.1
+
+Código de versión 10. [Compilación y pruebas en GitHub Actions](https://github.com/Box-Hibi/NyxBox/actions/runs/50458674429) del [código del instalador](https://github.com/Box-Hibi/NyxBox/commit/aff2a89380503385187f45e6db9fe7a98c2d4199). La edición **NyxBox Hibi** usa `io.github.boxhibi.nyxbox.preview.hibi` y la autoridad de archivos `io.github.boxhibi.nyxbox.preview.hibi.share`. La edición 1.8.0 utiliza `io.github.boxhibi.nyxbox.preview` y su propio proveedor de archivos. El cambio de identificador separa las dos bibliotecas y permite conservar la app anterior aunque las firmas de los ejecutores sean diferentes.
+
+| Prueba | Resultado y alcance |
+| --- | --- |
+| Locución | HibiCheck comprobó frases de presentación, pronunciación, omisión de créditos problemáticos y reconocimiento de órdenes a partir de texto. |
+| Interfaz | Playwright y un puente Android simulado comprobaron las preferencias de timbre y estilo, la muestra de voz, la activación de comentarios, el contexto de favoritos e historial y el dictado simulado. |
+| Android 15 | Se verificó la firma y se ejecutó PlaybackCheck en el emulador. Las dos voces de Kokoro generaron archivos WAV distintos para la misma frase. También se comprobaron MediaSession, el manejo de la cola, reproducción, pausa, salto, descargas y recuperación. |
+| Importación | Se usó la función de exportación de la APK 1.8.0 y la función de importación de la 1.8.1 en Node.js con datos de prueba. Se comprobó que una favorita importada influye en la sugerencia de Hibi. El historial, las descargas y los ajustes de voz quedan fuera de la copia antigua. Se verificó que la 1.8.1 guarda y recupera timbre, estilo y comentarios. |
+| Escucha de ejemplo | Se sintetizaron dos frases con cada voz en ONNX Runtime de escritorio y se compararon los archivos del modelo y los timbres con los del instalador. Los ejemplos usan datos ilustrativos. |
+
+Queda por comprobar el tiempo de espera antes de hablar en móviles de gama baja, la mezcla de voz y música con auriculares Bluetooth y la captación del micrófono en un teléfono real. El emulador se ejecutó sin salida de audio. La comprobación de los archivos de voz no evalúa su naturalidad ni garantiza la pronunciación de todos los nombres.
+
+SHA-256 de `NyxBox-1.8.1-prueba.apk` — `3d4a36beb96e69579f4b9eacffebe3f3b402162314ee9c71c45a3024d58780e6`.
+
+---
+
 # Verificación de NyxBox 1.8.0
 
 Código de versión 9, mínimo API 26 y destino 36. [Compilación y pruebas](https://github.com/Box-Hibi/NyxBox/actions/runs/50455408581) del [código de la APK](https://github.com/Box-Hibi/NyxBox/commit/1efeb0cec0b604cea59a2abe7b4d133e9f01e355). El instalador de prueba se identifica como `io.github.boxhibi.nyxbox.preview` y se firma con la clave de depuración del ejecutor.
