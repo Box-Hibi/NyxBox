@@ -1,10 +1,14 @@
 'use strict';
 let discordProfile={},themes16=[],pendingTheme,sharedSelection;
 const communitySeed={"version":1,"themes":[{"format":"nyx-theme-1","name":"Órbita","theme":"#a897ff","style":"immersive","lineStyle":"wave","shape":"glass","backdrop":"art"},{"format":"nyx-theme-1","name":"Menta","theme":"#65edbd","style":"classic","lineStyle":"bars","shape":"circle","backdrop":"black"},{"format":"nyx-theme-1","name":"Cereza","theme":"#ff729d","style":"vinyl","lineStyle":"light","shape":"pill","backdrop":"tint"},{"format":"nyx-theme-1","name":"Polar","theme":"#83caff","style":"poster","lineStyle":"steps","shape":"squircle","backdrop":"art"}]};
-function hibiImage(){
- return profilePic(db.hibiImage)?artwork({cover:db.hibiImage},false,'hibiPic'):
- '<svg class="hibiPic" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="44" fill="#312748"/><path d="M13 47a31 31 0 1 1 62 0" stroke="#d9c9ff" stroke-width="5" fill="none"/><path d="M20 54L24 24l13 10q7-3 14 0l13-10 4 30q0 17-24 17T20 54" fill="white"/><path d="M33 48l2 7m20-7-2 7" stroke="#241839" stroke-width="6" stroke-linecap="round"/><rect x="8" y="42" width="12" height="21" rx="6" fill="#92ffe6"/><rect x="68" y="42" width="12" height="21" rx="6" fill="#92ffe6"/></svg>'
+const hibiLooks={ink:'Tinta',pulse:'Pulso',chrome:'Cromo'},hibiMoods={natural:'Natural',soft:'Suave',up:'Enérgica'};
+function hibiImage(cover=false){
+ if(profilePic(db.hibiImage))return artwork({cover:db.hibiImage},false,'hibiPic');
+ const style=Object.prototype.hasOwnProperty.call(hibiLooks,db.hibiLook)?db.hibiLook:'ink';
+ return '<span aria-hidden="true" class="hibiPic '+style+(cover?' sleeve':' badgeArt')+'"></span>'
 }
+const hibiMicIcon='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10.5v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg>';
+function micButton(action){return B(action,hibiMicIcon,'icon hibiMic','','Hablar con DJ Hibi')}
 function ranking(){
  const frequent=popular(),pool=uniq([...library,...db.history,...all(),...frequent,...queue,...feedTracks()]).filter(t=>t.kind==='song'&&/^(content|https):\/\//.test(t.id));
  const local=new Set(library.map(t=>t.id)),likes=new Set(db.likes.map(t=>t.id)),artists=new Map(),counts=new Map();
@@ -20,16 +24,38 @@ function ranking(){
  }).sort((a,b)=>b.rank-a.rank).slice(0,300).map(x=>x.t)
 }
 function hibiPanel(){
- show('dj','DJ Hibi',`<div class="djCard">${B('choosePicture',hibiImage(),'djAvatar','hibi','Cambiar imagen de Hibi')}
- <h2>Hola, ${esc(trimmedName())}</h2><p id="djStatus" aria-live="polite">Elige una recomendación o escribe una orden.</p>
- <div class="buttons">${primary('djMix','play','Recomiéndame algo')+I('djCancel','close','Cancelar saludo')}</div></div>
- <label class="field"><input maxlength="240" id="djPrompt" placeholder="P. ej. siguiente canción">${I('djAsk','arrow','Enviar orden')}</label>
- <p class="sub">Tu historial se analiza en el teléfono. Las pistas en línea necesitan conexión. Toca la foto para cambiarla.</p>`)
+ const variants=(set,action,selected)=>Object.entries(set).map(([k,v])=>choice(action,v,k,selected===k)).join('');
+ show('dj','DJ Hibi',`<div class="djCard">
+ <div class="djLead">${B('choosePicture',hibiImage(true),'djAvatar','hibi','Elegir una foto de la galería')}
+ <div><h2>Hola, ${esc(trimmedName())}</h2><p id="djStatus" role="status" aria-live="polite">¿Qué te apetece escuchar?</p></div></div>
+ <div class="buttons">${primary('djMix','play','Elige por mí')+I('djCancel','close','Cancelar petición')}</div></div>
+ <div class="field">${micButton('djMic')}<input maxlength="240" id="djPrompt" aria-label="Petición para DJ Hibi" placeholder="Pon una canción…" enterkeyhint="send">${I('djAsk','arrow','Enviar petición')}</div>
+ <div id="systemVoice" hidden><p>El dictado de Android puede procesar tu voz por internet.</p>${B('djSystem','Usar una vez','choice')}</div>
+ <p class="djHint">Prueba «Busca Me rehúso de Danny Ocean y reprodúcela» o «Siguiente canción».</p>
+ <div class="line"><h3 class="grow">Voz</h3>${B('djPreview',icon('play',true,15)+'Probar voz','djPreview')}</div>
+ <div class="djOptions">${variants(hibiMoods,'djMood',db.hibiMood||'natural')}</div>
+ <div class="line"><h3 class="grow">Portada y botón</h3>${B('choosePicture','Mi foto','djPreview','hibi','Elegir foto de la galería')}</div>
+ <div class="djOptions">${variants(hibiLooks,'djLook',profilePic(db.hibiImage)?'':db.hibiLook||'ink')}</div>
+ <p class="sub">El micrófono solo se activa al tocarlo. Tu historial y la voz de Hibi se procesan en el teléfono. Para buscar fuera de tu biblioteca se envía el título al catálogo.</p>`)
 }
-function requestHibi(query=''){
- const songs=ranking();
+function leaveHibi(){send('leaveHibi')}
+function requestHibi(query='',preview=false){
+ const songs=preview?[]:ranking(),t=songs[0],personal=!!(db.likes.length||db.history.length||popular().length);
+ const reason=t&&fav(t)?'like':t?.artist&&db.history.some(h=>h.artist===t.artist&&h.id!==t.id)?'artist':personal?'taste':'';
  $('#djStatus').textContent='Preparando…';
- send('hibi',{query,name:db.name||'',personal:!!(db.likes.length||db.history.length||popular().length),songs})
+ send('hibi',{query,name:db.name||'',personal,songs,provider:db.src,online:navigator.onLine!==false,
+  mood:db.hibiMood||'natural',preview,reason})
+}
+function hibiChange(look,mood){
+ if(look&&Object.prototype.hasOwnProperty.call(hibiLooks,look)){db.hibiLook=look;delete db.hibiImage}
+ if(mood&&Object.prototype.hasOwnProperty.call(hibiMoods,mood))db.hibiMood=mood;
+ save();
+ const b=$('.djKey');if(b)b.innerHTML=hibiImage();
+ const a=$('.djAvatar');if(a)a.innerHTML=hibiImage(true);
+ for(const key of ['djLook','djMood'])for(const el of $$('#sheet [data-do='+key+']')){
+  const active=key==='djLook'?(!profilePic(db.hibiImage)&&(db.hibiLook||'ink')===el.dataset.a):(db.hibiMood||'natural')===el.dataset.a;
+  el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active))
+ }
 }
 function communityView(){
  const p=discordProfile;
@@ -89,6 +115,18 @@ function previewTheme(t){
  show('preview16',t.name,`<div class="themeDemo" style="--accent:${t.theme}">${styleScene(current()||db.history[0],t.style,skins[t.style])}</div>`+primary('apply16','check','Guardar y aplicar'))
 }
 function socialEvent(name,v){
+ if(name==='hibiListening'){
+  if(dialog!=='dj')return true;
+  const el=$('[data-do=djMic]');if(!el)return true;
+  el.setAttribute('aria-label',v?'Detener micrófono':'Hablar con DJ Hibi');
+  el.setAttribute('aria-pressed',String(v));el.classList.toggle('recording',v);
+  el.innerHTML=v?'<span class="micStop"></span>':hibiMicIcon;return true
+ }
+ if(name==='hibiHeard'){
+  if(dialog==='dj'&&foreground&&v){$('#djPrompt').value=v;requestHibi(v)}
+  return true
+ }
+ if(name==='hibiSystem'){if(dialog==='dj')$('#systemVoice').hidden=false;return true}
  if(name==='hibiStatus'){if($('#djStatus'))$('#djStatus').textContent=v;else toast(v);return true}
  if(name==='profileLink'){discordProfile=v;if(dialog==='community')communityView();return true}
  if(name==='themes'){themeGallery(v);return true}
@@ -98,7 +136,10 @@ function socialEvent(name,v){
 }
 const socialActions={
  dj(){hibiPanel();requestHibi()},djSetup:hibiPanel,djMix:()=>requestHibi(),djCancel:()=>send('cancelHibi'),
- djAsk(){const q=$('#djPrompt').value.trim();if(q)requestHibi(q)},
+ djListen(){hibiPanel();send('listenHibi')},djMic:()=>send('listenHibi'),
+ djSystem(){$('#systemVoice').hidden=true;send('listenHibi',{system:true})},
+ djPreview:()=>requestHibi('',true),djLook:v=>hibiChange(v),djMood:v=>hibiChange('',v),
+ djAsk(){const el=$('#djPrompt'),q=el.value.trim();if(q){el.blur();requestHibi(q)}else el.focus()},
  community:communityView,server:()=>send('community',{target:'server'}),themeRepo:()=>send('community',{target:'repo'}),
  connect:()=>send('discordLogin'),unlink:()=>send('discordLogout'),presence:()=>send('presence',{enable:!discordProfile.presence}),
  openJson:()=>send('pick',{type:8}),jsonOut:dest=>send('jsonShare',{data:sharedSelection,discord:dest==='discord'}),

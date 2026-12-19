@@ -22,7 +22,7 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
 
 import androidx.media3.session.*;
 import java.io.IOException;
-import java.io.InterruptedIOException;
+
 import java.util.*;
 import java.util.concurrent.*;
 import org.json.*;
@@ -31,14 +31,14 @@ import org.json.*;
 public final class Deck extends MediaSessionService implements Player.Listener {
     final Handler main=new Handler(Looper.getMainLooper());
     final ExecutorService downloads=Executors.newSingleThreadExecutor();
-    final Set<String> coverAttempts=ConcurrentHashMap.newKeySet();
+    final Set<String> coversInFlight=ConcurrentHashMap.newKeySet();
     void repairCover(JSONObject song){
         String id=song.optString("id");
-        if(!id.startsWith("https://")||!vault.audio(id).isFile()||vault.art(id).exists()||!coverAttempts.add(id))return;
+        if(!id.startsWith("https://")||!vault.audio(id).isFile()||vault.art(id).exists()||!coversInFlight.add(id))return;
         downloads.execute(()->{
-            vault.keepCover(song);
-            main.post(()->{
-                if(!vault.art(id).exists()){coverAttempts.remove(id);return;}
+            try{vault.keepCover(song);}
+            finally{coversInFlight.remove(id);}
+            if(vault.art(id).isFile())main.post(()->{
                 if(ui!=null)ui.event("library",vault.library());
             });
         });
@@ -107,10 +107,9 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         return mediaCache;
     }
     final NetworkPolicy monitor=new NetworkPolicy();
-    final android.util.LruCache<String,Catalog.Source> pinned=new android.util.LruCache<>(10);
+    final android.util.LruCache<String,Boolean> openedQuality=new android.util.LruCache<>(10);
     volatile boolean automatic=true,mobileWarm;
     volatile long cautiousUntil;
-    volatile int sourceEpoch;
     androidx.media3.exoplayer.upstream.DefaultBandwidthMeter bandwidth;
     boolean economy(){
         ConnectivityManager cm=getSystemService(ConnectivityManager.class);
@@ -118,22 +117,20 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         return NetworkPolicy.economy(low,automatic,bandwidth.getBitrateEstimate(),
             caps==null?0:caps.getLinkDownstreamBandwidthKbps(),SystemClock.elapsedRealtime()<cautiousUntil);
     }
-    // Never change encoding in the middle of a byte range. A retry reopens at media time.
-    Catalog.Source audioSource(String id)throws Exception{
-        int epoch=sourceEpoch;
-        Catalog.Source previous=pinned.get(id);
-        if(previous!=null)return previous;
-        Catalog.Source picked=Catalog.resolve(id,economy(),false);
-        synchronized(pinned){
-            if(epoch!=sourceEpoch)throw new InterruptedIOException("Solicitud sustituida");
-            previous=pinned.get(id);
-            if(previous!=null)return previous;
-            pinned.put(id,picked);
+    // A progressive reader can reopen ranges of the same file. Keep its encoding
+    // stable, but never lend the resolved URL to another playback of the song.
+    final class AudioReader {
+        private String track;
+        private Catalog.Source source;
+        Catalog.Source resolve(String id)throws Exception{
+            if(id.equals(track)&&source!=null)return source;
+            boolean eco=economy();
+            Catalog.Source selected=Catalog.resolve(id,eco,false);
+            openedQuality.put(id,eco);
+            track=id;
+            source=selected;
+            return selected;
         }
-        return picked;
-    }
-    void resetSource(String id){
-        synchronized(pinned){sourceEpoch++;pinned.remove(id);}
     }
     final Runnable watchdog=new Runnable(){
         @Override public void run(){
@@ -217,18 +214,22 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             .setConnectTimeoutMs(6500).setReadTimeoutMs(10000);
         network=new CacheDataSource.Factory().setCache(cache(this)).setUpstreamDataSourceFactory(http)
             .setFlags(CacheDataSource.FLAG_IGNORE_CACHE_ON_ERROR);
-        ResolvingDataSource.Factory sources=new ResolvingDataSource.Factory(new DefaultDataSource.Factory(this,network),spec->{
-            if(!"nyx".equals(spec.uri.getScheme())) return spec;
-            String id=spec.uri.getQueryParameter("id");
-            boolean split="video".equals(spec.uri.getHost());
-            boolean visual=split||"mux".equals(spec.uri.getHost());
-            try {
-                Uri local=visual?null:vault.local(id);
-                if(local!=null) return spec.withUri(local);
-                Catalog.Source s=visual?Catalog.resolve(id,low,true,split,low?360:videoHeight):audioSource(id);
-                return spec.buildUpon().setUri(Uri.parse(s.url)).setKey(s.key).build();
-            } catch(Exception | LinkageError ex){throw new IOException("No se pudo abrir el audio",ex);}
-        });
+        var upstream=new DefaultDataSource.Factory(this,network);
+        DataSource.Factory sources=()->{
+            AudioReader reader=new AudioReader();
+            return new ResolvingDataSource.Factory(upstream,spec->{
+                if(!"nyx".equals(spec.uri.getScheme())) return spec;
+                String id=spec.uri.getQueryParameter("id");
+                boolean split="video".equals(spec.uri.getHost());
+                boolean visual=split||"mux".equals(spec.uri.getHost());
+                try {
+                    Uri local=visual?null:vault.local(id);
+                    if(local!=null) return spec.withUri(local);
+                    Catalog.Source s=visual?Catalog.resolve(id,low,true,split,low?360:videoHeight):reader.resolve(id);
+                    return spec.buildUpon().setUri(Uri.parse(s.url)).setKey(s.key).build();
+                } catch(Exception | LinkageError ex){throw new IOException("No se pudo abrir el audio",ex);}
+            }).createDataSource();
+        };
         // Recovery below owns the retry budget. Avoid stacking long waits in both layers.
         var policy=new DefaultLoadErrorHandlingPolicy(0){
             @Override public long getRetryDelayMsFor(LoadErrorHandlingPolicy.LoadErrorInfo info){return C.TIME_UNSET;}
@@ -338,7 +339,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         }
         if(tracks.isEmpty()) return;
         error="";cancelRecovery();
-        synchronized(pinned){sourceEpoch++;pinned.evictAll();}
+        openedQuality.evictAll();
         player.setMediaItems(tracks,Math.max(0,Math.min(idx,tracks.size()-1)),pos);
         if(play){player.prepare(); player.play();}
         toggleVideo(visual);
@@ -438,7 +439,8 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         if(recovering)return;
         if(id.startsWith("https://") && player.getPlayWhenReady() && failures<2 && !vault.audio(id).isFile()){
             int attempt=++failures;
-            boolean previousEco=economy();
+            Boolean used=openedQuality.remove(id);
+            boolean previousEco=used!=null?used:economy();
             if(stalled||attempt>1)cautiousUntil=SystemClock.elapsedRealtime()+120000;
             Catalog.recover(id,previousEco,attempt);
             long pos=Math.max(0,player.getCurrentPosition());
@@ -446,7 +448,6 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             recovering=true;
             monitor.reset();
             if(stalled)player.stop();
-            resetSource(id);
             main.postDelayed(()->{
                 if(ticket!=generation || !current().equals(id) || !player.getPlayWhenReady())return;
                 recovering=false;
@@ -455,7 +456,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             },attempt==1?350:1100);
             changed();return;
         }
-        cancelRecovery();Catalog.invalidate(id);resetSource(id);
+        cancelRecovery();Catalog.invalidate(id);openedQuality.remove(id);
         error="No pudimos continuar. Comprueba tu conexión y vuelve a intentar.";
         player.pause();notifyUi(error);changed();
     }
@@ -523,7 +524,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             case "low" -> {low=!low;scheduleWarm();save(false);}
             case "quality" -> {
                 String mode=arg.optString("mode","auto");
-                low=mode.equals("low");automatic=mode.equals("auto");scheduleWarm();
+                low=mode.equals("low");automatic=mode.equals("auto");scheduleWarm();save(false);
             }
             case "mobileWarm" -> {mobileWarm=!mobileWarm;scheduleWarm();}
             case "sleep" -> {

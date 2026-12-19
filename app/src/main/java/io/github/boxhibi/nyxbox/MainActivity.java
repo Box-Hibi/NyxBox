@@ -23,6 +23,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     CatIntro intro;
     Deck deck;
     final Hibi hibi=new Hibi(this);
+    final HibiMic mic=new HibiMic(this);
     final Community community=new Community(this);
     @Override protected void onNewIntent(Intent i){
         super.onNewIntent(i);setIntent(i);community.callback(i);
@@ -126,6 +127,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     if(path.matches("pic/[0-9a-f-]{36}\\.jpg"))return new WebResourceResponse("image/jpeg",null,new FileInputStream(new File(getFilesDir(),"pictures/"+path.substring(4))));
                     if(path.matches("art/[0-9a-f-]{36}\\.jpg")) return new WebResourceResponse("image/jpeg",null,
                         new FileInputStream(new File(getFilesDir(),"tracks/"+path.substring(4))));
+                    if(path.equals("hibi-covers.png"))return new WebResourceResponse("image/png",null,getAssets().open(path));
                     if(!path.matches("[a-z0-9.-]+\\.(js|html|css|svg|webp)")) throw new IOException();
                     String mime=path.endsWith(".html")?"text/html":path.endsWith(".js")?"application/javascript":
                         path.endsWith(".webp")?"image/webp":path.endsWith(".svg")?"image/svg+xml":"text/css";
@@ -228,20 +230,20 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             deck.backgroundVideo(false);deck.bubble.background(false);
             if(launchBubble){launchBubble=false;deck.bubble.enable(android.provider.Settings.canDrawOverlays(this));}
         }
-        monitor(watching);main.removeCallbacks(tick);tick.run();revealFrame();wasStopped=false;
+        monitor(watching);main.removeCallbacks(tick);tick.run();revealFrame();wasStopped=false;mic.resume();
     }
     @Override public void onStop(){
-        super.onStop();wasStopped=true;
+        super.onStop();wasStopped=true;mic.cancel();hibi.finish();
         if(curtain!=null)curtain.setVisibility(View.VISIBLE);
         if(deck!=null&&!isChangingConfigurations()){deck.backgroundVideo(true);deck.bubble.background(true);}
     }
     @Override public void onPause(){
-        visible=false;retainFrame();event("foreground",false);
+        mic.pause();visible=false;retainFrame();event("foreground",false);
         if(web!=null)web.onPause();
         monitor(watching);main.removeCallbacks(tick);super.onPause();
     }
     @Override public void onDestroy(){
-        dropCurtain();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
+        dropCurtain();mic.cancel();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
         if(deck!=null){deck.ui=null;deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
         io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
@@ -271,8 +273,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             }else deck.bubble.enable(a.optBoolean("on"));
                         }
                         case "verseData" -> deck.verses.accept(a);
-                        case "hibi" -> hibi.request(a);
-                        case "cancelHibi" -> {hibi.finish();event("hibiStatus","Sesión cancelada");}
+                        case "listenHibi" -> mic.listen(a.optBoolean("system"));
+                        case "hibi" -> {mic.cancel();hibi.request(a);}
+                        case "leaveHibi" -> {mic.cancel();hibi.finish();}
+                        case "cancelHibi" -> {mic.cancel();hibi.finish();event("hibiStatus","Sesión cancelada");}
                         case "jsonShare" -> community.share(a);
                         case "themes" -> community.themes();
                         case "community" -> community.open(a.optString("target"));
@@ -373,6 +377,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             work.cancel(true);
             try{event(cmd,new JSONObject().put("token",a.optInt("token")).put("id",a.optString("id")).put("error",true));}catch(Exception ignored){}
         },cmd.equals("collection")?30000:interactive?12500:18000);
+    }
+    @Override public void onRequestPermissionsResult(int code,String[] permissions,int[] results){
+        super.onRequestPermissionsResult(code,permissions,results);
+        if(code==HibiMic.PERMISSION)mic.permission(results.length>0&&results[0]==android.content.pm.PackageManager.PERMISSION_GRANTED);
     }
     @Override protected void onActivityResult(int code,int result,Intent data){
         super.onActivityResult(code,result,data);

@@ -18,25 +18,20 @@ final class Dora {
             return new String(b.toByteArray(),StandardCharsets.UTF_8);
         }
     }
-    static String namePhones(String raw){
-        String name=raw.toLowerCase(Locale.ROOT).replaceAll("[^a-záéíóúñ ]","").trim().split(" ")[0];
-        if(name.length()<2||name.length()>16)return "";
-        if(name.equals("joshua")||name.equals("josua"))return " ʒˈosua";
-        return " "+name.replace("ch","tʃ").replace("ll","ʝ").replace("qu","k").replaceAll("c(?=[ei])","s")
-            .replace("c","k").replace("h","").replace("j","x").replace("ñ","ɲ").replace("v","b").replace("z","s")
-            .replace("á","ˈa").replace("í","ˈi").replace("é","ˈe").replace("ó","ˈo").replace("ú","ˈu");
-    }
     static File greeting(Context context,String name,boolean personal)throws Exception{
+        return synthesize(context,HibiVoice.line(name,"natural",personal?"taste":"",12,1));
+    }
+    static File synthesize(Context context,HibiVoice line)throws Exception{
         AssetManager a=context.getAssets();
-        String ipa="ˈola"+namePhones(name)+". sˈoi di ʝˈei ˈiβi. "+(personal?
-            "eleχˈi ˈuna kansjˈon seɣˈun tus ɣˈustos.":"ˈbamos a eskutʃˈaɾ mˈusika.");
-        File out=new File(context.getCacheDir(),"hibi-"+Integer.toHexString(ipa.hashCode())+".wav");
+        String ipa=line.ipa;
+        File out=new File(context.getCacheDir(),"hibi-"+UUID.nameUUIDFromBytes((ipa+"/"+line.speed).getBytes(StandardCharsets.UTF_8))+".wav");
         if(out.length()>12000)return out;
         JSONObject vocab=new JSONObject(read(a,"kokoconfig.json")).getJSONObject("vocab");
         long[] ids=new long[ipa.length()+2];int n=1;
         for(int i=0;i<ipa.length();i++){
             int token=vocab.optInt(ipa.substring(i,i+1),-1);
-            if(token>=0)ids[n++]=token;
+            if(token<0)throw new IOException("Fonema no disponible");
+            ids[n++]=token;
         }
         float[] style=new float[256];
         try(var fd=a.openFd("dora.bin");var stream=new FileInputStream(fd.getFileDescriptor())){
@@ -52,7 +47,7 @@ final class Dora {
             try(var session=env.createSession(model,options);
                 var input=OnnxTensor.createTensor(env,new long[][]{Arrays.copyOf(ids,n+1)});
                 var voice=OnnxTensor.createTensor(env,new float[][]{style});
-                var rate=OnnxTensor.createTensor(env,new float[]{1.04f})){
+                var rate=OnnxTensor.createTensor(env,new float[]{line.speed})){
                 Map<String,OnnxTensor> args=new HashMap<>();
                 args.put("input_ids",input);args.put("style",voice);args.put("speed",rate);
                 try(var result=session.run(args)){
@@ -65,10 +60,17 @@ final class Dora {
                         .putShort((short)2).putShort((short)16).putInt(0x61746164).putInt(bytes);
                     while(pcm.hasRemaining())wave.putShort((short)(32767*Math.max(-1,Math.min(1,pcm.get()))));
                     File tmp=File.createTempFile("voice",".part",context.getCacheDir());
-                    try(var file=new FileOutputStream(tmp)){file.write(wave.array());}
-                    if(!tmp.renameTo(out))throw new IOException();
+                    try{
+                        try(var file=new FileOutputStream(tmp)){file.write(wave.array());}
+                        if(!tmp.renameTo(out))throw new IOException();
+                    }finally{tmp.delete();}
                 }
             }
+        }
+        File[] cache=context.getCacheDir().listFiles((dir,name)->name.startsWith("hibi-")&&name.endsWith(".wav"));
+        if(cache!=null&&cache.length>12){
+            Arrays.sort(cache,Comparator.comparingLong(File::lastModified));
+            for(int i=0;i<cache.length-12;i++)if(!cache[i].equals(out))cache[i].delete();
         }
         return out;
     }

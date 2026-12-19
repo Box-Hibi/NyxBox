@@ -1,12 +1,7 @@
 .top .djKey{width:38px;height:38px;flex-shrink:0;border-radius:50%;box-shadow:0 0 0 1px #fff3;overflow:hidden;padding:0}
 .hibiPic{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
-.djAvatar{width:98px;height:98px;border-radius:50%;padding:4px;background:linear-gradient(144deg,#95fadd 5%,var(--accent) 74%);box-shadow:0 12px 40px #08080e6a;margin:0 auto 20px}
-.djCard,.discordCard{background:radial-gradient(ellipse at top,#423460,#211e30 74%);border-radius:26px;padding:28px 16px;text-align:center;margin:12px auto 20px}
-.djCard h2{font-size:26px;letter-spacing:-.04em}
-.djCard p,.discordCard p{font-size:14px;color:#eee6ff;line-height:1.4;margin:10px 0 21px;overflow-wrap:anywhere}
-.djCard .buttons{justify-content:center}
-#sheet[data-view=dj] .sub{margin-top:16px;font-size:13px}
-.discordCard{background:linear-gradient(120deg,#333d9f,#302660);text-align:left;padding:23px}
+.discordCard p{font-size:14px;color:#eee6ff;line-height:1.4;margin:10px 0 21px;overflow-wrap:anywhere}
+.discordCard{border-radius:26px;margin:12px auto 20px;background:linear-gradient(120deg,#333d9f,#302660);text-align:left;padding:23px}
 .discordCard strong{font-size:24px}
 .themeGrid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:24px 0}
 .tile16{display:grid;justify-items:start;background:#ffffff0a;padding:14px;border-radius:18px;gap:6px;text-align:left;overflow-wrap:anywhere}
@@ -14,3 +9,41 @@
 .tile16 small{color:#ffffffac}
 .themeDemo{padding:12px 0;display:grid;place-items:center;pointer-events:none}
 @media(max-width:380px){#player .top{gap:5px;left:11px;right:11px}.top .djKey{width:33px;height:33px}.top .avSwitch button{padding-left:9px;padding-right:9px}}
+/* One local sprite sheet for the three sleeves and their companion badges. */
+span.hibiPic{background-image:url(hibi-covers.png);background-repeat:no-repeat;background-color:#171719}
+.hibiPic.badgeArt{background-size:914.29% 609.52%;background-position:7.02% 86.92%}
+.badgeArt.pulse{background-position-x:44%}
+.badgeArt.chrome{background-position-x:80.9%}
+.hibiPic.sleeve{background-size:325.42% 216.95%;background-position:2.35% 37.7%}
+.sleeve.pulse{background-position-x:50%}
+.sleeve.chrome{background-position-x:97.65%}
+#sheet[data-view=dj]{background:#131416;color:#fafaf9;--accent:#fff;--sub:#b8babf;max-height:calc(96% - var(--safe));padding-inline:clamp(14px,5vw,26px)}
+#sheet[data-view=dj] header{margin-bottom:14px}
+.djCard{border-radius:26px;background:#222326;padding:16px;margin-bottom:16px}
+.djLead{display:flex;align-items:center;gap:16px}
+.djLead h2{font-size:clamp(19px,5vw,24px);letter-spacing:-.04em}
+.djLead p{font-size:14px;line-height:1.4;color:#e1e2e4;margin-top:5px}
+.djAvatar{display:block;flex:none;width:clamp(86px,27vw,130px);aspect-ratio:1;border-radius:19%}
+.djAvatar .hibiPic{border-radius:inherit}
+.djCard .buttons{margin:16px 0 0;gap:10px}
+.djCard .primary{flex:1;min-height:46px}
+.djCard .icon{background:#393a3f;width:46px;height:46px}
+#sheet[data-view=dj] .field{padding:0 4px;border-radius:28px;gap:6px;height:56px;margin-bottom:10px}
+#sheet[data-view=dj] .field button{width:48px;height:48px}
+#sheet[data-view=dj] .hibiMic{background:#fafafa;color:#16171b}
+#sheet[data-view=dj] .hibiMic.recording{background:#fa543c;color:white}
+.micStop{background:currentColor;border-radius:4px;width:16px;height:16px}
+.djHint,#systemVoice{font-size:13px;line-height:1.5;color:#c9cacf;margin:0 6px 12px}
+#systemVoice button{margin-top:8px;background:white;color:#101113}
+#sheet[data-view=dj] h3{font-size:16px;letter-spacing:-.03em}
+.djPreview{display:flex;gap:6px;align-items:center;min-height:44px;font-size:14px;font-weight:550;padding-inline:6px}
+.djOptions{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:#222326;padding:4px;border-radius:24px;margin:2px 0 10px}
+.djOptions .choice{padding:0 3px;text-align:center;font-size:13px;min-height:42px}
+.djOptions .choice:not(.active){background:none;color:#d2d3d6}
+#sheet[data-view=dj] .sub{margin:17px 3px 0}
+#player .dock .hibiMic{height:48px;min-width:43px}
+@media(max-width:375px),(orientation:landscape) and (max-width:740px){
+ #player.paper .dock .icon{width:40px}
+ #player .dock .lyricCard{padding-inline:7px;gap:3px;margin-right:1px}
+ #player .dock .lyricCard svg:last-child{display:none}
+}

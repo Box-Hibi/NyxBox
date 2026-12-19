@@ -187,6 +187,22 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             JSONObject bad=new JSONObject().put("kind","song").put("id",ID).put("title","Prueba");
             JSONObject local=new JSONObject().put("kind","song").put("id",SECOND).put("title","Segunda");
             JSONArray tracks=new JSONArray().put(bad).put(local);
+            if(Hibi.match(tracks,"segunda",true)!=local||Hibi.match(tracks,"no existe",true)!=null)
+                throw new AssertionError("Selección de Hibi");
+            ui(()->{
+                boolean auto=deck.automatic,low=deck.low;
+                try{
+                    deck.automatic=false;deck.low=false;
+                    Catalog.streams.put(key,new Catalog.Options(Arrays.asList(wav)));
+                    Catalog.streams.put(Catalog.key(ID,true,false),new Catalog.Options(Arrays.asList(miss)));
+                    Deck.AudioReader first=deck.new AudioReader();
+                    if(first.resolve(ID)!=wav)throw new AssertionError("Fuente inicial");
+                    deck.low=true;
+                    if(first.resolve(ID)!=wav||deck.new AudioReader().resolve(ID)!=miss)
+                        throw new AssertionError("Calidad compartida entre reproducciones");
+                }finally{deck.low=low;deck.automatic=auto;Catalog.invalidate(ID);}
+                return null;
+            });
             File clip=new File(app.getCacheDir(),"test-video.mp4");
             if(clip.length()>0){
                 var mp4=new Catalog.Source(Uri.fromFile(clip).toString(),"AVC",0,"clip");

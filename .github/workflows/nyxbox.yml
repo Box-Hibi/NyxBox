@@ -2,7 +2,7 @@ name: NyxBox Android
 on:
   workflow_dispatch:
   push:
-    branches: [nyx-1.7]
+    branches: [nyx-1.7, nyx-1.8]
 permissions:
   contents: read
 concurrency:
@@ -37,7 +37,8 @@ jobs:
           java-version: 21
       - name: Network tests
         run: |
-          javac -d /tmp/nyxtest app/src/main/java/io/github/boxhibi/nyxbox/NetworkPolicy.java tests/NetworkCheck.java
+          javac -d /tmp/nyxtest app/src/main/java/io/github/boxhibi/nyxbox/{NetworkPolicy,HibiVoice,HibiWords}.java tests/{NetworkCheck,HibiCheck}.java
+          java -ea -cp /tmp/nyxtest io.github.boxhibi.nyxbox.HibiCheck
           java -ea -cp /tmp/nyxtest io.github.boxhibi.nyxbox.NetworkCheck
       - uses: actions/setup-node@v4
         with:
@@ -54,12 +55,12 @@ jobs:
         run: gradle -PnyxPreview :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
       - name: Verify APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk NyxBox-1.7.0-prueba.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose NyxBox-1.7.0-prueba.apk
+          cp app/build/outputs/apk/debug/app-debug.apk NyxBox-1.8.0-prueba.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose NyxBox-1.8.0-prueba.apk
       - uses: actions/upload-artifact@v4
         with:
           name: NyxBox-Android
-          path: NyxBox-1.7.0-prueba.apk
+          path: NyxBox-1.8.0-prueba.apk
       - name: Android emulator
         timeout-minutes: 10
         run: |
@@ -89,7 +90,7 @@ jobs:
           adb shell input keyevent 82
           adb shell wm size 720x1520
           adb shell wm density 320
-          adb install -t NyxBox-1.7.0-prueba.apk
+          adb install -t NyxBox-1.8.0-prueba.apk
           adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
           pkg=io.github.boxhibi.nyxbox.preview
           activity=$pkg/io.github.boxhibi.nyxbox.MainActivity
