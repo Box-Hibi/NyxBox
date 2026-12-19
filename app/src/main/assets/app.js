@@ -1020,6 +1020,7 @@ function restore(doc){
   if(typeof r.data.dock==='boolean')db.dock=r.data.dock;
   if(Number.isInteger(r.data.radius)&&r.data.radius>=0&&r.data.radius<=44)db.radius=r.data.radius;
   for(const [k,values] of Object.entries(designChoices))if(Object.prototype.hasOwnProperty.call(values,r.data[k]))db[k]=r.data[k];
+  for(const [key,options] of Object.values(hibiControls))if(Object.prototype.hasOwnProperty.call(options,r.data[key]))db[key]=r.data[key];
   if(['left','center'].includes(r.data.letterAlign))db.letterAlign=r.data.letterAlign;
   if(['float','sweep','steady'].includes(r.data.letterMotion))db.letterMotion=r.data.letterMotion;
   if(typeof r.data.softLines==='boolean')db.softLines=r.data.softLines;
@@ -1444,7 +1445,7 @@ const commands={
  pickLrc(){send('pick',{type:2,id:current().id})},
  reloadLyrics(){delete db.lyrics[current().id];lyricBusy='';lyrics()},
  restore(){send('pick',{type:3})},
- export(){const {likes,lists,lyrics,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines}=db;send('export',{data:JSON.stringify({format:'nyxbox-1',data:{likes,lists,lyrics,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines}})})},
+ export(){const {likes,lists,lyrics,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,hibiMood,hibiSpeaker,hibiLook,hibiComment}=db;send('export',{data:JSON.stringify({format:'nyxbox-1',data:{likes,lists,lyrics,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,hibiMood,hibiSpeaker,hibiLook,hibiComment}})})},
  clearHistory(){searchCache.clear();db.history=[];db.searches=[];save();close();draw();toast('Historial borrado')},
  rename:()=>askName('rename','Nombre de perfil',db.name),newList(){createPlaylist()},fromBatch(){createPlaylist(batch)},
  attach:i=>addTo(+i,batch),

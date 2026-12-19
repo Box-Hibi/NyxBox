@@ -13,6 +13,7 @@ const ort='https://raw.githubusercontent.com/microsoft/onnxruntime/v1.22.0/';
 const files=[
  [root+'/ort.aar','https://repo.maven.apache.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/1.22.0/onnxruntime-android-1.22.0.aar','04A4617A9C797CF49225595E45B5546081CB34C86AC817581141577D3B7DBFE2'],
  [assets+'/model.onnx',kokoro+'onnx/model_quantized.onnx','FBAE9257E1E05FFC727E951EF9B9C98418E6D79F1C9B6B13BD59F5C9028A1478'],
+ [assets+'/alex.bin',kokoro+'voices/em_alex.bin','27809E9EAFDCBCFFF90A3016C697568676531DE2A2C39CEE29C96C7BD6B83E95'],
  [assets+'/dora.bin',kokoro+'voices/ef_dora.bin','F66EC66BD295ACB18372E37008533A9A3228483CCD294E7538D5D9294AC9A532'],
  [assets+'/kokoconfig.json',hf+'hexgrad/Kokoro-82M/raw/main/config.json','5ABB01E2403B072BF03D04FDE160443E209D7A0DAD49A423BE15196B9B43C17F'],
  [assets+'/needle3.cact',hf+'Cactus-Compute/needle3/resolve/main/needle3.cact','C9D915ECA282ED42D1A09B143B592ADB4CC6744FFE2D294ADF5CFC5548170C38'],

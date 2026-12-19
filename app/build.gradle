@@ -10,8 +10,8 @@ android {
         targetSdk 36
         manifestPlaceholders = [nyxLabel: project.hasProperty('nyxPreview') ? 'NyxBox Prueba' : 'NyxBox']
         if(project.hasProperty('nyxPreview')) applicationIdSuffix ".preview"
-        versionCode 9
-        versionName "1.8.0"
+        versionCode 10
+        versionName "1.8.1"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.jniLibs.srcDir 'local/jni'

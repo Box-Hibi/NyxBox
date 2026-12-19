@@ -156,6 +156,14 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             var connection=ui(()->new androidx.media3.session.MediaController.Builder(app,token).buildAsync());
             var external=connection.get(12,TimeUnit.SECONDS);
             checkFeed();
+            var intro=HibiVoice.introduce("Joshua","natural","like",14,0,"Me Rehúso","Danny Ocean","",true);
+            var firstVoice=Dora.synthesize(app,intro,"dora");
+            var secondVoice=Dora.synthesize(app,intro,"alex");
+            if(firstVoice.equals(secondVoice)||firstVoice.length()<24044||secondVoice.length()<24044||
+                Arrays.equals(java.nio.file.Files.readAllBytes(firstVoice.toPath()),java.nio.file.Files.readAllBytes(secondVoice.toPath())))
+                throw new AssertionError("Las dos voces deben producir audio diferente");
+            android.util.Log.i("HibiTest","Dora "+firstVoice.length()+" bytes, Alex "+secondVoice.length()+" bytes");
+
             ui(()->{deck.automatic=false;return null;});
             File chart=new File(app.getCacheDir(),"test-chart.json");
             if(chart.exists()){
@@ -283,7 +291,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             ui(()->{external.release();deck.player.pause();deck.player.clearMediaItems();deck.save(true);return null;});
             if(!app.getSharedPreferences("session",0).edit().putString("queue","[]").commit())
                 throw new AssertionError("Fallo al limpiar la cola de prueba");
-            report.putString("stream","OK: MediaSession, feed, offline download, truncation, migration, reorder, recovery, position, pause and skip"+
+            report.putString("stream","OK: MediaSession, Kokoro Dora + Alex, feed, offline download, truncation, migration, reorder, recovery, position, pause and skip"+
                 (report.containsKey("chart")?", chart":"")+(report.containsKey("video")?", video + audio, PCM, cover + tint, title, lyrics widget":""));result=Activity.RESULT_OK;
         }catch(Throwable failure){report.putString("stream",android.util.Log.getStackTraceString(failure));}
         finally{if(attached)app.unbindService(this);finish(result,report);}

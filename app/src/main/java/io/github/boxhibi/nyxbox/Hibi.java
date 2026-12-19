@@ -31,6 +31,7 @@ final class Hibi {
         return calls.getJSONObject(0);
     }
     private Player watched,ducked;
+    private boolean speaking;
     private Future<?> search;
     private final Player.Listener interrupt=new Player.Listener(){
         @Override public void onPlayWhenReadyChanged(boolean play,int reason){if(!play)finish();}
@@ -51,13 +52,13 @@ final class Hibi {
         lowered=false;ducked=null;
     }
     void finish(){
-        ++generation;
+        ++generation;speaking=false;
         if(search!=null){search.cancel(true);search=null;}
         if(watched!=null){watched.removeListener(interrupt);watched=null;}
         if(voice!=null){voice.release();voice=null;}
         restoreVolume();
     }
-    void stop(){finish();engine.shutdownNow();}
+    void stop(){stopRadio();finish();engine.shutdownNow();}
     void status(String value){host.event("hibiStatus",value);}
     private boolean valid(int ticket){return ticket==generation&&host.deck!=null&&!host.isDestroyed();}
     private void done(String message){finish();status(message);}
@@ -135,7 +136,7 @@ final class Hibi {
                 host.main.post(()->{
                     if(!valid(ticket))return;
                     if(track==null){done(catalog?"No encontré esa canción. Prueba con el título y el artista.":"No la encontré en tu música disponible.");return;}
-                    playTrack(track);
+                    announce(args,track,ticket,Cue.REQUEST);
                 });
             }catch(Exception|LinkageError e){
                 host.main.post(()->{if(valid(ticket))done("No pude consultar el catálogo. Prueba de nuevo.");});
@@ -143,7 +144,7 @@ final class Hibi {
         });
         host.main.postDelayed(()->{if(valid(ticket))done("La búsqueda tardó demasiado. Inténtalo de nuevo.");},15000);
     }
-    private void playTrack(JSONObject song){
+    private boolean playTrack(JSONObject song){
         finish();
         try{
             String id=song.getString("id");
@@ -162,32 +163,88 @@ final class Hibi {
                 d.command("skip",new JSONObject().put("i",position));
             }
             status(song.optString("title")+" · "+song.optString("artist"));
-        }catch(Exception e){status("No pude abrir esa canción.");}
+            return true;
+        }catch(Exception e){status("No pude abrir esa canción.");return false;}
+    }
+    private enum Cue { PICK, REQUEST, PREVIEW, SEGUE }
+    private Player radio;
+    private int advances;
+    private long lastWelcome;
+    private final Player.Listener station=new Player.Listener(){
+        @Override public void onMediaItemTransition(MediaItem item,int reason){
+            if(item==null||reason==Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED){stopRadio();return;}
+            if(reason!=Player.MEDIA_ITEM_TRANSITION_REASON_AUTO||!host.visible||radio==null||
+               !radio.getPlayWhenReady()||++advances<3)return;
+            advances=0;
+            if(watched==null&&!lowered)host.event("hibiSegue",item.mediaId);
+        }
+    };
+    void stopRadio(){
+        if(radio!=null)radio.removeListener(station);
+        radio=null;advances=0;
+    }
+    void segue(JSONObject args){
+        if(radio==null||host.deck==null||radio!=host.deck.player||!host.visible||watched!=null||
+            lowered||!radio.getPlayWhenReady()||radio.getCurrentPosition()>3000||
+            !"radio".equals(args.optString("comment"))||!host.deck.current().equals(args.optString("id")))return;
+        try{
+            JSONObject song=host.deck.at(radio.getCurrentMediaItemIndex());
+            watched=radio;watched.addListener(interrupt);
+            announce(args,song,generation,Cue.SEGUE);
+        }catch(Exception ignored){finish();}
     }
     private void recommend(JSONObject args,int ticket){
         boolean preview=args.optBoolean("preview");
         JSONArray tracks=args.optJSONArray("songs");
         JSONObject song=tracks==null?null:tracks.optJSONObject(0);
         if(!preview&&song==null){done("Añade música a tu biblioteca para empezar.");return;}
+        announce(args,song,ticket,preview?Cue.PREVIEW:Cue.PICK);
+    }
+    private void announce(JSONObject args,JSONObject song,int ticket,Cue cue){
+        boolean preview=cue==Cue.PREVIEW,segue=cue==Cue.SEGUE,request=cue==Cue.REQUEST;
+        String mode=args.optString("comment","ask"),speaker=args.optString("speaker","dora");
+        if(!preview&&!segue&&("off".equals(mode)||request&&!"radio".equals(mode))){
+            stopRadio();playTrack(song);return;
+        }
         var prefs=host.getSharedPreferences("hibi",0);
-        int turn=prefs.getInt("turn",0);
-        prefs.edit().putInt("turn",(turn+1)%12).apply();
-        HibiVoice line=HibiVoice.line(args.optString("name"),args.optString("mood"),preview?"":args.optString("reason"),
-            Calendar.getInstance().get(Calendar.HOUR_OF_DAY),turn);
-        status("Preparando la voz…");
+        String key=preview?"previewTurn":"turn";
+        int turn=prefs.getInt(key,0);
+        prefs.edit().putInt(key,(turn+1)%120).apply();
+        long now=SystemClock.elapsedRealtime();
+        boolean welcome=preview||cue==Cue.PICK&&(lastWelcome==0||now-lastWelcome>=30*60_000L);
+        int hour=Calendar.getInstance().get(Calendar.HOUR_OF_DAY);
+        String mood=args.optString("mood","natural"),name=args.optString("name");
+        String artist=song==null?"":song.optString("artist");
+        String title=song==null?"":Titles.compact(song.optString("title"),artist);
+        HibiVoice line=song==null?HibiVoice.line(name,mood,"",hour,turn):
+            HibiVoice.introduce(name,mood,request?"request":args.optString("reason"),hour,turn,
+                title,artist,args.optString("previous"),welcome);
+        if(!segue)status(preview?"Preparando la muestra…":request?"Encontré "+title:"Preparando tu música…");
         Runnable play=()->{
             if(!valid(ticket))return;
-            if(preview)done("Así suena este estilo.");else playTrack(song);
+            if(segue){finish();return;}
+            if(preview){done("Así suena este estilo.");return;}
+            stopRadio();
+            if(playTrack(song)&&"radio".equals(mode)){
+                radio=host.deck.player;
+                radio.addListener(station);
+            }
         };
         Runnable silent=()->{
             if(!valid(ticket))return;
             if(preview)done("Voz no disponible en este dispositivo.");
-            else{host.event("toast","Voz no disponible en este dispositivo");play.run();}
+            else{if(!segue)host.event("toast","Voz no disponible en este dispositivo");play.run();}
         };
+        // Never hold a direct music request while a slow phone is rendering an introduction.
+        host.main.postDelayed(()->{
+            if(valid(ticket)&&!speaking){
+                if(preview)done("La voz tardó demasiado. Vuelve a intentarlo.");else play.run();
+            }
+        },request?2700:segue?4000:preview?20000:10000);
         engine.execute(()->{
             if(ticket!=generation)return;
             File generated=null;
-            try{generated=Dora.synthesize(host,line);}catch(Exception|LinkageError e){android.util.Log.w("NyxBox","Voz no disponible",e);}
+            try{generated=Dora.synthesize(host,line,speaker);}catch(Exception|LinkageError e){android.util.Log.w("NyxBox","Voz no disponible",e);}
             File file=generated;
             host.main.post(()->{
                 if(!valid(ticket))return;
@@ -200,14 +257,32 @@ final class Hibi {
                     voice.setOnErrorListener((p,a,b)->{silent.run();return true;});
                     voice.setOnPreparedListener(p->{
                         if(!valid(ticket))return;
+                        if(segue&&(!host.visible||radio==null||!radio.isPlaying()||radio.getCurrentPosition()>5000)){
+                            finish();return;
+                        }
                         try{
-                            status(line.caption);lowerVolume(.14f);p.start();
-                            host.main.postDelayed(play,Math.max(2000,p.getDuration()+1500));
+                            if(!segue)status(line.caption);
+                            if(welcome&&!preview)lastWelcome=SystemClock.elapsedRealtime();
+                            int duration=p.getDuration();
+                            lowerVolume(.78f);
+                            fade(ticket,.78f,.15f,0,180);
+                            fade(ticket,.15f,1,Math.max(190,duration-340),340);
+                            p.start();speaking=true;
+                            host.main.postDelayed(play,Math.max(2000,duration+1500));
                         }catch(RuntimeException e){silent.run();}
                     });
                     voice.prepareAsync();
                 }catch(Exception e){silent.run();}
             });
         });
+    }
+    private void fade(int ticket,float from,float to,int after,int duration){
+        for(int i=1;i<=10;i++){
+            float step=i/10f;
+            host.main.postDelayed(()->{
+                if(valid(ticket)&&lowered&&ducked!=null)
+                    ducked.setVolume(prior*(from+(to-from)*step));
+            },after+i*duration/10);
+        }
     }
 }

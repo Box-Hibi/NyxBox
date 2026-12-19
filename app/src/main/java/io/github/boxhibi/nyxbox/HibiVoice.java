@@ -47,6 +47,145 @@ final class HibiVoice {
         String ipa=OPEN[opener][1]+(use?", "+phones:"")+". "+LINES[n][1];
         return new HibiVoice(ipa,text,(calm?.92f:up?1.065f:1f)+(i%3-1)*.015f);
     }
+    // Text and phonemes are built together. Missing or noisy credits never go to the announcer.
+    private static final class Part {
+        final String text,phones;
+        Part(String text,String phones){this.text=text;this.phones=phones;}
+        Part then(Part tail){return new Part(text+tail.text,phones+tail.phones);}
+        boolean present(){return !phones.isEmpty();}
+    }
+    private static Part p(String text,String ipa){return new Part(text,ipa);}
+    private static final Part NONE=p("",""), STOP=p(".",".");
+    private static String known(String word){
+        return switch(word.toLowerCase(Locale.ROOT)){
+            case "bad bunny"->"bˈad bˈani";
+            case "danny ocean"->"dˈani ˈouʃan";
+            case "karol g"->"kˈaɾol xˈe";
+            case "j balvin"->"xˈota βˈalβin";
+            case "rauw alejandro"->"rˈau alexˈandɾo";
+            case "daddy yankee"->"dˈadi ʝˈaŋki";
+            case "feid"->"fˈeid";
+            case "shakira"->"ʃakˈiɾa";
+            case "quevedo"->"keβˈeðo";
+            case "peso pluma"->"pˈeso plˈuma";
+            case "enrique iglesias"->"enrˈike iɣlˈesjas";
+            case "luis miguel"->"lwˈis miɣˈel";
+            case "lenín ramírez","lenin ramirez"->"lenˈin ramˈiɾes";
+            case "me rehúso"->"me reˈuso";
+            case "todo fue"->"tˈoðo fwˈe";
+            case "la canción"->"la kansjˈon";
+            case "ojitos lindos"->"oxˈitos lˈindos";
+            case "taylor swift"->"tˈeiloɾ swˈift";
+            case "billie eilish"->"bˈili ˈailiʃ";
+            case "the weeknd"->"ðe wˈikend";
+            case "bruno mars"->"bɾˈuno mˈaɾs";
+            case "linkin park"->"lˈiŋkin pˈaɾk";
+            case "metallica"->"metˈalika";
+            case "coldplay"->"kˈouldplei";
+            case "lady gaga"->"lˈeidi ɡˈaɡa";
+            default->"";
+        };
+    }
+    private static Part credit(String raw){
+        if(raw==null||raw.length()>120)return NONE;
+        String s=raw.trim().replaceAll("\\s+"," ").replaceFirst("(?i) - topic$","").trim();
+        if(s.isEmpty()||s.length()>36||s.matches("(?iu)(artista|artista desconocido|desconocido|unknown( artist)?|various artists|sin t.tulo|varios artistas|.*(?:vevo|oficial|official|lyrics))"))return NONE;
+        String alias=known(s);
+        if(!alias.isEmpty())return p(s,alias);
+        if(!s.matches("[a-zA-ZáéíóúüñÁÉÍÓÚÜÑ ]+"))return NONE;
+        String[] words=s.toLowerCase(Locale.ROOT).split(" ");
+        if(words.length>6)return NONE;
+        StringJoiner phrase=new StringJoiner(" ");
+        for(String w:words){
+            String sound=switch(w){
+                case "el","la","los","las","un","de","del","en","me","te","tu","se","es","por","a","o","mi","con","su","que"->w.equals("que")?"ke":w;
+                case "y"->"i";
+                case "yo"->"ʝˈo";
+                case "no"->"nˈo";
+                case "sin"->"sin";
+                case "hoy"->"ˈoi";
+                case "fue"->"fwˈe";
+                case "amor"->"amˈoɾ";
+                case "the","and","you","for","your","my","ft","feat","remix","dj","music","live","video"->"";
+                default->namePhones(w);
+            };
+            if(sound.isEmpty())return NONE;
+            phrase.add(sound);
+        }
+        return p(s,phrase.toString());
+    }
+    private static Part welcome(String raw,int hour,int turn){
+        String first=raw.trim().split("\\s+")[0],phon=namePhones(first);
+        int day=hour>=5&&hour<12?0:hour>=12&&hour<19?1:2;
+        int ix=switch(turn%3){case 1->5;case 2->3;default->day;};
+        Part open=p(OPEN[ix][0],OPEN[ix][1]);
+        if(!phon.isEmpty())open=open.then(p(", "+first,", "+phon));
+        return open.then(STOP).then(p(" "," "));
+    }
+    static HibiVoice introduce(String name,String mood,String reason,int hour,int turn,
+                               String title,String artist,String previous,boolean greet){
+        Part song=credit(title),by=credit(artist),before=credit(previous);
+        if(song.text.equalsIgnoreCase(by.text))by=NONE;
+        boolean brief="request".equals(reason);
+        Part hello=greet&&!brief?welcome(name,hour,turn):NONE;
+        Part who=by.present()?p("de ","de ").then(by):NONE;
+        Part selection=song.present()?song:by;
+        Part cue;
+        if(brief){
+            cue=switch(turn%3){
+                case 0->p("Ahí va","aˈi βˈa");
+                case 1->p("Va, aquí tienes","bˈa, akˈi tjˈenes");
+                default->p("Claro, vamos con","klˈaɾo, bˈamos kon");
+            };
+            if(selection.present())cue=cue.then(p(" "," ")).then(selection);
+            else cue=p("¡Va! Aquí la tienes","bˈa! akˈi la tjˈenes");
+        }else if("artist".equals(reason)&&by.present()&&song.present()&&before.present()
+                &&!before.text.equalsIgnoreCase(song.text)&&before.text.length()+artist.length()+title.length()<60){
+            cue=p("Después de ","despwˈes ðe ").then(before).then(p(", me quedé con ganas de más ",", me keðˈe kon ɣˈanas ðe mˈas "))
+                .then(by).then(p(". Va ",". bˈa ")).then(song);
+        }else if("artist".equals(reason)&&by.present()){
+            cue=p("¿Seguimos con ","seɣˈimos kon ").then(by)
+                .then(p("? ","? ")).then(song.present()?p("Esta se llama ","ˈesta se ʝˈama ").then(song):
+                      p("Te tengo otra","te tˈeŋɡo ˈotɾa"));
+        }else if("return".equals(reason)){
+            cue=selection.present()?p("¿Te acuerdas de ","te akwˈeɾðas ðe ").then(selection)
+                    .then(p("? Hace rato que no sonaba por aquí","? ˈase rˈato ke no sonˈaβa poɾ akˈi")):
+                p("Mira lo que encontré. Hace rato que no sonaba por aquí","mˈiɾa lo ke eŋkontɾˈe. ˈase rˈato ke no sonˈaβa poɾ akˈi");
+        }else if("like".equals(reason)){
+            cue=switch(turn%3){
+                case 0->p("Me fui a tus favoritas y mira lo que encontré","me fwˈi a tus faβoɾˈitas i mˈiɾa lo ke eŋkontɾˈe");
+                case 1->p("Esta ya tiene tu corazón. A ver si te la sabes","ˈesta ʝˈa tjˈene tu koɾasˈon. a βˈeɾ si te la sˈaβes");
+                default->p("De todas las que guardaste, hoy me quedo con esta","de tˈoðas las ke ɣwaɾðˈaste, ˈoi me kˈeðo kon ˈesta");
+            };
+            if(song.present())cue=cue.then(p(". ",". ")).then(song);
+            if(by.present())cue=cue.then(song.present()?p(", de ",", de "):p(". Suena ",". swˈena ")).then(by);
+        }else if("repeat".equals(reason)&&selection.present()){
+            cue=p("Por aquí ya sonó ","poɾ akˈi ʝˈa sonˈo ").then(selection)
+                 .then(p(". ¿Le damos otra vuelta?",". le ðˈamos ˈotɾa βwˈelta?"));
+        }else if(selection.present()){
+            cue=switch(mood){
+                case "soft"->p("Quédate un ratito por aquí. Te quiero poner ","kˈeðate un ratˈito poɾ akˈi. te kjˈeɾo ponˈeɾ ");
+                case "up"->p("A ver, ¿qué tal si le subimos un poquito? ¡Va ","a βˈeɾ, kˈe tˈal si le suβˈimos un pokˈito? bˈa ");
+                default->switch(turn%4){
+                    case 0->p("Andaba buscando con qué arrancar y me quedé con ","andˈaβa βuskˈando kon kˈe araŋkˈaɾ i me keðˈe kon ");
+                    case 1->p("Oye, ¿ya escuchaste esta? Se viene ","ˈoʝe, ʝˈa eskutʃˈaste ˈesta? se βjˈene ");
+                    case 2->p("Tengo una que quiero que escuches. Va ","tˈeŋɡo ˈuna ke kjˈeɾo ke eskˈutʃes. bˈa ");
+                    default->p("Vamos a cambiar un poquito el aire con ","bˈamos a kambjˈaɾ un pokˈito el ˈaiɾe kon ");
+                };
+            };
+            cue=cue.then(selection);
+            if(song.present()&&who.present())cue=cue.then(p(", ",", ")).then(who);
+            if("up".equals(mood))cue=cue.then(p("!","!"));
+        }else{
+            int start="soft".equals(mood)?9:"up".equals(mood)?6:1;
+            int n=start+turn%3;
+            cue=p(LINES[n][0],LINES[n][1]);
+        }
+        if(!cue.text.endsWith(".")&&!cue.text.endsWith("!")&&!cue.text.endsWith("?"))cue=cue.then(STOP);
+        Part result=hello.then(cue);
+        float pace="soft".equals(mood)?.94f:"up".equals(mood)?1.065f:.995f;
+        return new HibiVoice(result.phones,result.text,pace+(turn%3-1)*.012f);
+    }
     static String namePhones(String raw){
         String s=raw.toLowerCase(Locale.ROOT);
         if(!s.matches("[a-záéíóúñü]{2,18}"))return "";

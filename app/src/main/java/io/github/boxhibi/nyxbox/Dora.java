@@ -10,7 +10,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.*;
 import org.json.JSONObject;
 
-/** Kokoro-82M v1, Spanish voice ef_dora. All inputs stay on this device. */
+/** Kokoro-82M v1, Spanish voices ef_dora and em_alex. All inputs stay on this device. */
 final class Dora {
     static String read(AssetManager assets,String name)throws Exception {
         try(InputStream in=assets.open(name);ByteArrayOutputStream b=new ByteArrayOutputStream()){
@@ -22,9 +22,13 @@ final class Dora {
         return synthesize(context,HibiVoice.line(name,"natural",personal?"taste":"",12,1));
     }
     static File synthesize(Context context,HibiVoice line)throws Exception{
+        return synthesize(context,line,"dora");
+    }
+    static File synthesize(Context context,HibiVoice line,String voiceName)throws Exception{
         AssetManager a=context.getAssets();
+        String speaker="alex".equals(voiceName)?"alex":"dora";
         String ipa=line.ipa;
-        File out=new File(context.getCacheDir(),"hibi-"+UUID.nameUUIDFromBytes((ipa+"/"+line.speed).getBytes(StandardCharsets.UTF_8))+".wav");
+        File out=new File(context.getCacheDir(),"hibi-"+UUID.nameUUIDFromBytes((speaker+"/"+ipa+"/"+line.speed).getBytes(StandardCharsets.UTF_8))+".wav");
         if(out.length()>12000)return out;
         JSONObject vocab=new JSONObject(read(a,"kokoconfig.json")).getJSONObject("vocab");
         long[] ids=new long[ipa.length()+2];int n=1;
@@ -33,8 +37,9 @@ final class Dora {
             if(token<0)throw new IOException("Fonema no disponible");
             ids[n++]=token;
         }
+        if(n<2||n>510)throw new IOException("Duración de voz no válida");
         float[] style=new float[256];
-        try(var fd=a.openFd("dora.bin");var stream=new FileInputStream(fd.getFileDescriptor())){
+        try(var fd=a.openFd(speaker+".bin");var stream=new FileInputStream(fd.getFileDescriptor())){
             var data=stream.getChannel().map(FileChannel.MapMode.READ_ONLY,fd.getStartOffset()+(n-1)*1024,1024);
             data.order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(style);
         }

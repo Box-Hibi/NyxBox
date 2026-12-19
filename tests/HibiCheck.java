@@ -32,6 +32,22 @@ public final class HibiCheck {
             }
             assert lines.size()>=9:lines.size();
         }
+        var favorite=HibiVoice.introduce("Joshua","natural","like",10,0,"Me Rehúso","Danny Ocean","",true);
+        assert favorite.caption.contains("Joshua")&&favorite.caption.contains("favoritas")&&favorite.caption.contains("Me Rehúso");
+        assert favorite.ipa.contains("ˈouʃan");
+        var bridge=HibiVoice.introduce("Joshua","soft","artist",11,1,"Todo Fue","Lenín Ramírez","Otra",false);
+        assert !bridge.caption.contains("Joshua")&&bridge.caption.contains("Otra")&&bridge.caption.contains("Todo Fue");
+        var brief=HibiVoice.introduce("Joshua","up","request",1,0,"Todo Fue","Lenín Ramírez","",false);
+        assert brief.caption.equals("Ahí va Todo Fue.");
+        var quiet=HibiVoice.introduce("Joshua","soft","discover",0,0,"🌙 <noise>","Artista","",false);
+        assert !quiet.caption.contains("noise")&&!quiet.caption.contains("Artista")&&!quiet.caption.contains("favoritas");
+        for(String reason:new String[]{"like","artist","return","repeat","discover","request"})
+            for(String mood:new String[]{"natural","soft","up"})
+                for(int i=0;i<12;i++){
+                    var spot=HibiVoice.introduce("Joshua",mood,reason,i,i,"Luna","Grupo","Otra",true);
+                    assert spot.ipa.length()<240&&spot.ipa.length()>4;
+                    assert !spot.caption.contains("  ")&&!spot.caption.contains("ˈ");
+                }
         System.out.println("OK DJ Hibi: phrases, Spanish, spoken requests, matching, transport and negation");
     }
 }
