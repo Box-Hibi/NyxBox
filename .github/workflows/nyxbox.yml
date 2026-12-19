@@ -65,13 +65,27 @@ jobs:
         run: |
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export ANDROID_USER_HOME="$HOME/.android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
           adb start-server
-          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd -n nyx -k "system-images;android-35;google_apis;x86_64"
+          echo no | "$ANDROID_HOME/cmdline-tools/latest/bin/avdmanager" create avd --force -n nyx -p "$ANDROID_AVD_HOME/nyx.avd" -k "system-images;android-35;google_apis;x86_64"
+          if [ ! -f "$ANDROID_AVD_HOME/nyx.ini" ]; then
+            test -f "$ANDROID_AVD_HOME/nyx.avd/config.ini"
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$ANDROID_AVD_HOME/nyx.avd" > "$ANDROID_AVD_HOME/nyx.ini"
+          fi
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x nyx
           sudo chown "$USER" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd nyx -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader > /tmp/emulator.log 2>&1 &
-          trap 'tail -40 /tmp/emulator.log; adb logcat -d -b crash | tail -60' ERR
-          timeout 120 adb wait-for-device
-          until [ "$(adb shell getprop sys.boot_completed | tr -d '\r')" = "1" ]; do sleep 3; done
+          trap 'tail -40 /tmp/emulator.log; timeout 5 adb logcat -d -b crash | tail -60' ERR
+          sleep 3
+          kill -0 $!
+          timeout 100 adb wait-for-device
+          for n in {1..65}; do
+            if adb shell getprop sys.boot_completed | grep -q 1; then break; fi
+            sleep 3
+          done
+          adb shell getprop sys.boot_completed | grep -q 1
           adb shell input keyevent 82
           adb shell wm size 720x1520
           adb shell wm density 320
