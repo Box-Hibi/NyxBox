@@ -1,8 +1,22 @@
-# NyxBox 1.6.0
+# NyxBox 1.7.0
 
 Reproductor para Android con interfaz en español, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. NyxBox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
 
 [Mapa de pantallas y comparación con Mochy](docs/EXPERIENCIA.md) · [Pruebas y limitaciones](docs/PRUEBAS.md) · [Licencia](LICENSE)
+
+## Novedades de la 1.7.0
+
+- Los álbumes de Biblioteca, perfiles y búsquedas de álbumes muestran la carátula, el artista y la duración cuando se conoce. **Reproducir** vuelve al orden normal y **Aleatorio** inicia una mezcla. Los botones superiores permiten descargar o crear una playlist.
+- Abre **Personalizar** en el reproductor. **Ondas** recorta la imagen con un contorno ondulado y **Vinilo** muestra el brazo y el disco en movimiento. Las instalaciones nuevas abren Ondas. Se conserva el estilo guardado al actualizar. El vídeo y los estilos anteriores siguen disponibles.
+- **A continuación** distingue la posición activa aunque se repita el mismo tema. Los índices corresponden a la cola de Media3. Arrastra el asa, toca una canción para saltar o pulsa la X de la fila para retirarla.
+- Al salir se suspenden las animaciones y el medidor. Una vista temporal en memoria cubre el regreso hasta que WebView puede dibujar. La imagen se descarta al cambiar de pista, de tamaño o ante presión de memoria. Solo se usa en la misma actividad. Cada cambio de pista inserta la nueva imagen en el documento y retira la anterior aunque falle la red.
+- **Perfil → Reproducción** ofrece calidad automática, máxima y ahorro. La selección automática se hace al abrir una fuente y al recuperarla. Se mantiene la codificación entre solicitudes de bytes. Si la pista se atasca, se intenta reabrir desde la posición actual hasta dos veces. Una pausa cancela los reintentos.
+- En redes sin límite, la precarga adicional de la pista siguiente intenta guardar hasta 384 KiB. En redes medidas se desactiva por defecto. Si activas **Precarga con datos móviles**, puede guardar hasta 96 KiB de audio cerca del final, además del tráfico de consulta. El ahorro de datos y el búfer insuficiente impiden la precarga.
+- Las descargas intentan conservar una carátula local independiente del widget. Al abrir una descarga anterior se intenta completar la imagen si falta. Hace falta conexión para obtenerla por primera vez. La disponibilidad y resolución dependen del proveedor.
+
+### Probar en paralelo
+
+El flujo [NyxBox Android](https://github.com/Box-Hibi/NyxBox/actions/workflows/nyxbox.yml) genera **NyxBox Prueba** con el identificador `io.github.boxhibi.nyxbox.preview`, SDK 36 y la firma de depuración del ejecutor. Descomprime el artefacto NyxBox-Android e instala la APK de su interior. La biblioteca queda separada de la app habitual. La compilación normal conserva el identificador original y el SDK 37. Otra compilación de prueba puede necesitar desinstalar únicamente la edición Prueba por el cambio de firma.
 
 ## Novedades de la 1.6.0
 
@@ -48,7 +62,7 @@ Reproductor para Android con interfaz en español, biblioteca local y recomendac
 2. En **Inicio**, desliza la portada destacada o toca una canción de **Selección rápida**. El botón de actualización vuelve a consultar el catálogo. Las secciones disponibles dependen de la respuesta de YouTube Music. La selección pública puede diferir de la de tu cuenta.
 3. En **Buscar**, elige una canción, un vídeo, un artista, un álbum o una lista. También puedes pegar una URL pública compatible. **Mi música** busca en tu colección. Para añadir archivos del teléfono, abre **Biblioteca → +**.
 4. Toca el minirreproductor. Desliza la portada hacia un lado para cambiar de pista, hacia arriba para abrir **A continuación** y hacia abajo para minimizar. Arrastra el asa de una canción para reordenar la cola.
-5. Mantén pulsada la portada para abrir **Personalizar**. Compara las seis vistas previas y toca una para aplicarla. Prueba los botones **Cristal**, **Cuadrado** y **Aro** y las barras **Onda**, **Luz** y **Tramos**. También puedes editar el fondo, la presentación de Inicio y el movimiento.
+5. Mantén pulsada la portada para abrir **Personalizar**. Compara las ocho vistas previas y toca una para aplicarla. Prueba los botones **Cristal**, **Cuadrado** y **Aro** y las barras **Onda**, **Luz** y **Tramos**. También puedes editar el fondo, la presentación de Inicio y el movimiento.
 6. Abre **Letra** y toca **Aa** para ajustar el tamaño, la alineación y la animación. Toca una línea con marca de tiempo para escucharla. Puedes importar un archivo LRC y corregir el desfase.
 7. Para un tema compatible, alterna **Canción** y **Vídeo**. Algunas publicaciones solo muestran una imagen fija. Usa **Buscar videoclip** en el menú de la canción para elegir otro resultado.
 8. **Perfil → Reproducción** reúne velocidad, calidad, ahorro de datos, omisión de silencios, resolución de vídeo y temporizador. **Sonido** permite ajustar el ecualizador, los graves y la virtualización cuando el dispositivo los admite.
@@ -60,7 +74,7 @@ Al añadir una pista a favoritos, el gato enamorado aparece unos instantes. El g
 - Inicio combina secciones públicas de YouTube Music y listas de éxitos del país. Los carruseles personales de escuchas y listas se muestran por separado. Al actualizar se conserva la última selección disponible. La primera carga necesita internet.
 - La búsqueda usa NewPipe Extractor. Puedes elegir YouTube Music, SoundCloud o Bandcamp en los filtros. Algunas búsquedas de canciones y colecciones prueban también la búsqueda general de YouTube. La radio de una canción de YouTube consulta la cola relacionada en YouTube Music.
 - Media3 reproduce archivos locales, audio HTTPS progresivo y vídeo compatible. El segundo reproductor silenciado intenta cargar primero una pista de vídeo y después una combinada. Si ambas fallan, el principal sigue reproduciendo el audio. El catálogo puede exigir una cuenta, cambiar su formato o carecer de transmisiones compatibles.
-- Máxima disponible elige la mayor tasa de bits declarada de las variantes de audio compatibles. El ahorro de datos prefiere una tasa inferior y vídeo de 360p. Las resoluciones 360p, 720p y 1080p son preferencias. La fuente y los códecs del teléfono determinan la calidad efectiva.
+- Máxima elige la mayor tasa de bits declarada de las variantes de audio compatibles. El ahorro de datos prefiere una tasa inferior y vídeo de 360p. Las resoluciones 360p, 720p y 1080p son preferencias. La fuente y los códecs del teléfono determinan la calidad efectiva.
 - La sesión del sistema y el widget ofrecen controles de reproducción. Los límites de batería de Android pueden afectar al servicio en segundo plano.
 - Guarda únicamente música que tengas permiso de descargar. Las descargas privadas se procesan una por vez, hasta 350 MB por archivo. Mantén abierta la app hasta que terminen. Si falta la letra de un tema compatible, se solicita a YouTube Music por identificador. La traducción opcional entrega el texto al servicio de Android o a la aplicación elegida. Las copias JSON incluyen metadatos, preferencias y listas. Guarda aparte los archivos de audio.
 
