@@ -153,7 +153,22 @@ const assert = require('node:assert/strict');
     await click('retryDownload');assert.equal((await last())[0],'download');
     await call('transfer',{song:sample[1],status:'done'});
     assert.equal(await page.locator('#transfers').innerText(),'');
-    await click('newList');await page.fill('#name','Viaje');await click('confirmName');
+    assert.equal(await page.locator('#main [data-do=newList],#main .action[data-do=importList]').count(),0);
+    assert.equal(await page.locator('.libraryTools [data-do=importList]').count(),1);
+    await click('importList');
+    for(const url of ['https://open.spotify.com/intl-es/playlist/37i9dQZEVXbJlM6nvL1nD1?si=x','https://music.apple.com/ec/playlist/top-100-ecuador/pl.41b0d399afea495699dbc7660994a96c']){
+      await page.fill('#url',url);await click('openList');
+      const req=await value(()=>commandsSent.filter(([k])=>k==='importUrl').at(-1)[1]);
+      assert.ok(!req.id.includes('?'));assert.equal(new URL(req.id).hostname,new URL(url).hostname);
+      await call('importProgress',{token:req.token,total:2,available:2,name:'Dos'});
+      await call('importProgress',{token:req.token,checked:1,song:sample[1]});
+      await call('importProgress',{token:req.token,checked:2,done:true});
+      assert.ok((await page.locator('#importCount').textContent()).includes('1 de 2'));
+      await click('keepPublic');assert.equal(await page.locator('#name').inputValue(),'Dos');
+      await click('close');await call('importProgress',{token:req.token,checked:2,done:true});
+      if(url.includes('spotify'))await click('importList')
+    }
+    await click('add');await click('newList');await page.fill('#name','Viaje');await click('confirmName');
     await click('pickTracks');await click('pickOne','0');await click('close');
     assert.equal(await value(()=>db.lists[0].tracks.length),1);
     await click('tab','search');

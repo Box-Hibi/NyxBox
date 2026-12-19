@@ -10,10 +10,10 @@ android {
         targetSdk 36
         def preview = project.hasProperty('nyxPreview')
         def hibiTrial = preview && project.hasProperty('nyxHibiTrial')
-        manifestPlaceholders = [nyxLabel: hibiTrial ? 'NyxBox Hibi' : preview ? 'NyxBox Prueba' : 'NyxBox']
-        if (preview) applicationIdSuffix = hibiTrial ? '.preview.hibi' : '.preview'
-        versionCode 10
-        versionName "1.8.1"
+        manifestPlaceholders = [nyxLabel: hibiTrial ? 'NyxBox Pulso' : preview ? 'NyxBox Prueba' : 'NyxBox']
+        if (preview) applicationIdSuffix = hibiTrial ? '.preview.pulso' : '.preview'
+        versionCode 11
+        versionName "1.9.0"
     }
     sourceSets.main.assets.srcDir 'local/assets'
     sourceSets.main.jniLibs.srcDir 'local/jni'
@@ -29,6 +29,7 @@ android {
 
 dependencies {
     implementation files('local/ort.aar')
+    implementation 'org.jsoup:jsoup:1.18.3'
     implementation 'androidx.annotation:annotation:1.9.1'
     implementation 'org.jetbrains.kotlin:kotlin-stdlib:2.2.10'
     implementation 'androidx.lifecycle:lifecycle-runtime:2.4.0'

@@ -55,3 +55,13 @@ span.hibiPic{background-image:url(hibi-covers.png);background-repeat:no-repeat;b
 #sheet[data-view=dj] .djLead>div{min-width:0}
 #sheet[data-view=dj] .djLead p{line-height:1.42}
 @media(max-width:360px){.djOptions .choice{font-size:12px}.djLead{gap:11px}.djCard{padding:12px}}
+
+.libraryTools{gap:6px}
+.libraryTools .icon{min-width:44px;min-height:44px}
+header:has(.libraryTools){gap:4px}
+header:has(.libraryTools) h1{font-size:clamp(21px,6.5vw,30px)}
+@media(max-width:355px){header:has(.libraryTools){flex-wrap:wrap}.libraryTools{gap:2px}}
+.providers15{gap:clamp(9px,4vw,23px)}
+.providers15 svg{width:clamp(33px,10vw,44px);height:auto}
+.listMeter{width:100%;height:7px;accent-color:var(--accent);margin:20px 0 9px}
+#keepPublic .primary{width:100%;margin-top:12px}

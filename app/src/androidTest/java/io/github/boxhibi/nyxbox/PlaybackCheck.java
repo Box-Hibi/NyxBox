@@ -156,9 +156,28 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             var connection=ui(()->new androidx.media3.session.MediaController.Builder(app,token).buildAsync());
             var external=connection.get(12,TimeUnit.SECONDS);
             checkFeed();
+            if(!PublicPlaylist.page("https://open.spotify.com/intl-es/playlist/37i9dQZEVXbJlM6nvL1nD1?si=example").equals("https://open.spotify.com/embed/playlist/37i9dQZEVXbJlM6nvL1nD1")
+                ||PublicPlaylist.page("https://music.apple.com/ec/playlist/abc/pl.41b0d399afea495699dbc7660994a96c").isEmpty()
+                ||!PublicPlaylist.page("https://open.spotify.com@invalid.test/playlist/37i9dQZEVXbJlM6nvL1nD1").isEmpty())throw new AssertionError("Enlace de playlist");
+            var sp=PublicPlaylist.parse("<script type='application/json' id='__NEXT_DATA__'>{props:{pageProps:{state:{data:{entity:{title:'Viaje',trackList:[{uri:'spotify:track:x',title:'Sol',subtitle:'Danny Ocean'}]}}}}}}</script>",true);
+            var am=PublicPlaylist.parse("<script type='application/ld+json' id='schema:music-playlist'>{name:'Viaje'}</script><script type='application/json' id='serialized-server-data'>{data:[{data:{sections:[{items:[{duration:123,artistName:'Danny Ocean',title:'Sol'}]}]}}]}</script>",false);
+            if(!sp.name.equals(am.name)||!Arrays.equals(sp.entries.get(0),am.entries.get(0)))throw new AssertionError("Playlist pública");
+            var matches=new JSONArray().put(new JSONObject().put("id",ID).put("kind","song").put("artist","Danny Ocean").put("title","Sol"));
+            if(PublicPlaylist.choose("Sol","Danny Ocean",matches)==null||PublicPlaylist.choose("Sol","Anuel AA",matches)!=null)throw new AssertionError("Cruce por artista");
+            String lists="";
+            for(String site:new String[]{"spotify","apple"}){
+                File html=new File(app.getCacheDir(),site+".html");
+                if(!html.isFile()||html.length()<100)continue;
+                try{
+                    PublicPlaylist pl=PublicPlaylist.parse(new String(java.nio.file.Files.readAllBytes(html.toPath()),"UTF-8"),site.equals("spotify"));
+                    lists+=" "+site+"="+pl.entries.size();
+                }catch(Exception unavailable){lists+=" "+site+"=unavailable";}
+            }
             var intro=HibiVoice.introduce("Joshua","natural","like",14,0,"Me Rehúso","Danny Ocean","",true);
             var firstVoice=Dora.synthesize(app,intro,"dora");
             var secondVoice=Dora.synthesize(app,intro,"alex");
+            var pulso=Dora.synthesize(app,intro,"pulso");
+            if(pulso.length()<24044||Arrays.equals(java.nio.file.Files.readAllBytes(pulso.toPath()),java.nio.file.Files.readAllBytes(firstVoice.toPath())))throw new AssertionError("Pulso sin audio");
             if(firstVoice.equals(secondVoice)||firstVoice.length()<24044||secondVoice.length()<24044||
                 Arrays.equals(java.nio.file.Files.readAllBytes(firstVoice.toPath()),java.nio.file.Files.readAllBytes(secondVoice.toPath())))
                 throw new AssertionError("Las dos voces deben producir audio diferente");
@@ -291,7 +310,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             ui(()->{external.release();deck.player.pause();deck.player.clearMediaItems();deck.save(true);return null;});
             if(!app.getSharedPreferences("session",0).edit().putString("queue","[]").commit())
                 throw new AssertionError("Fallo al limpiar la cola de prueba");
-            report.putString("stream","OK: MediaSession, Kokoro Dora + Alex, feed, offline download, truncation, migration, reorder, recovery, position, pause and skip"+
+            report.putString("stream","OK: MediaSession, Kokoro Pulso + Dora + Alex,"+lists+" feed, offline download, truncation, migration, reorder, recovery, position, pause and skip"+
                 (report.containsKey("chart")?", chart":"")+(report.containsKey("video")?", video + audio, PCM, cover + tint, title, lyrics widget":""));result=Activity.RESULT_OK;
         }catch(Throwable failure){report.putString("stream",android.util.Log.getStackTraceString(failure));}
         finally{if(attached)app.unbindService(this);finish(result,report);}

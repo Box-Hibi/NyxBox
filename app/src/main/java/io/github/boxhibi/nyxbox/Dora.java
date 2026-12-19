@@ -18,6 +18,12 @@ final class Dora {
             return new String(b.toByteArray(),StandardCharsets.UTF_8);
         }
     }
+    private static void readVoice(AssetManager assets,String name,int n,float[] style)throws Exception{
+        try(var fd=assets.openFd(name+".bin");var stream=new FileInputStream(fd.getFileDescriptor())){
+            var data=stream.getChannel().map(FileChannel.MapMode.READ_ONLY,fd.getStartOffset()+(n-1)*1024,1024);
+            data.order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(style);
+        }
+    }
     static File greeting(Context context,String name,boolean personal)throws Exception{
         return synthesize(context,HibiVoice.line(name,"natural",personal?"taste":"",12,1));
     }
@@ -26,7 +32,7 @@ final class Dora {
     }
     static File synthesize(Context context,HibiVoice line,String voiceName)throws Exception{
         AssetManager a=context.getAssets();
-        String speaker="alex".equals(voiceName)?"alex":"dora";
+        String speaker=switch(voiceName){case "pulso","alex"->voiceName;default->"dora";};
         String ipa=line.ipa;
         File out=new File(context.getCacheDir(),"hibi-"+UUID.nameUUIDFromBytes((speaker+"/"+ipa+"/"+line.speed).getBytes(StandardCharsets.UTF_8))+".wav");
         if(out.length()>12000)return out;
@@ -39,9 +45,15 @@ final class Dora {
         }
         if(n<2||n>510)throw new IOException("Duración de voz no válida");
         float[] style=new float[256];
-        try(var fd=a.openFd(speaker+".bin");var stream=new FileInputStream(fd.getFileDescriptor())){
-            var data=stream.getChannel().map(FileChannel.MapMode.READ_ONLY,fd.getStartOffset()+(n-1)*1024,1024);
-            data.order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer().get(style);
+        boolean pulso=speaker.equals("pulso");
+        readVoice(a,pulso?"dora":speaker,n,style);
+        if(pulso){
+            // Keep most Spanish prosody, mix the timbre more strongly than the rhythm.
+            float[] heart=new float[256];readVoice(a,"heart",n,heart);
+            for(int i=0;i<256;i++){
+                float weight=i<128?.58f:.30f;
+                style[i]+=weight*(heart[i]-style[i]);
+            }
         }
         OrtEnvironment env=OrtEnvironment.getEnvironment();
         try(var fd=a.openFd("model.onnx");var stream=new FileInputStream(fd.getFileDescriptor());

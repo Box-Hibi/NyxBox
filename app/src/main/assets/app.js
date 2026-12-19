@@ -277,7 +277,7 @@ function libraryView(){
  const filters={all:'Todo',local:'Locales',offline:'Descargas',lists:'Playlists',artists:'Artistas',albums:'Álbumes'};
  const types=`<div class="choices">${Object.entries(filters).map(([v,n])=>choice('filter',n,v,v===filter)).join('')}</div>`;
  const controls=`<div class="grid">${[['heart','Favoritos','likes'],['download','Descargas','offline'],['clock','Historial','history'],['bars','Más sonadas','top']].map(([k,s,v])=>B('list',(group(v)?.some(t=>t.cover)?mosaic(group(v)):icon(k))+s,'quick',v)).join('')}</div>`;
- const lists=section('Tus playlists')+action('newList','plus','Crear playlist')+action('importList','link','Importar playlist')+list;
+ const lists=section('Tus playlists')+(list||'<p class="sub">Aquí aparecerán tus playlists.</p>');
  let body=controls+lists+section('Canciones')+rows(all());
  if(filter==='lists')body=lists;
  if(filter==='local'||filter==='offline')body=rows(group(filter),filter==='local'?'Usa el botón + para añadir audio del teléfono.':'Abre el menú de una canción en línea y elige Descargar.');
@@ -285,7 +285,7 @@ function libraryView(){
    const key=filter==='artists'?'artist':'album';
    body=[...new Set(all().map(t=>t[key]).filter(Boolean))].map(n=>action('group',key==='artist'?'user':'disc',n,n,'',true)).join('')||empty('disc','No hay metadatos disponibles.');
  }
- return head('Biblioteca',`<div class="tools">${I('localSearch','search','Buscar en mi música')+I('add','plus','Añadir')}</div>`)+types+'<div id="transfers">'+transferPanel()+'</div>'+body;
+ return head('Biblioteca',`<div class="tools libraryTools">${I('localSearch','search','Buscar en mi música')+I('importList','link','Importar playlist')+I('add','plus','Añadir')}</div>`)+types+'<div id="transfers">'+transferPanel()+'</div>'+body;
 }
 function popular(period=''){
  const map=new Map();
@@ -357,7 +357,7 @@ function user(){
  <div class="rec"><span class="eyebrow">Tu actividad</span><div class="stats"><span><b>${mins}</b><small>minutos</small></span><span><b>${top.length}</b><small>canciones</small></span><span><b>${db.likes.length}</b><small>favoritas</small></span></div>${action('stats','bars','Ver estadísticas')}</div>`+
  section('NyxBox')+action('djSetup','headphones','DJ Hibi','','Voz, imagen y recomendaciones',true)+action('community','link','Comunidad','','Discord, temas y playlists',true)+section('Preferencias')+action('looks','star','Apariencia','','Colores, portada y movimiento',true)+action('eq','eq','Sonido','','Ecualizador y efectos',true)+
  action('floatControl','expand','Control flotante','',state.bubble?'Activado · Toca para desactivar':'Mostrar el gato sobre otras aplicaciones',true)+ action('playback','headphones','Reproducción','','Velocidad, calidad y temporizador',true)+action('source','search','Búsqueda','','Catálogo y música guardada',true)+
- action('data','library','Datos y almacenamiento','','Copias de seguridad y descargas',true)+action('about','moon','Acerca de NyxBox','','Versión 1.8.1',true);
+ action('data','library','Datos y almacenamiento','','Copias de seguridad y descargas',true)+action('about','moon','Acerca de NyxBox','','Versión 1.9.0',true);
 }
 function welcome(){
  $('footer').hidden=true;
@@ -799,6 +799,7 @@ function syncLyrics(){
 }
 let dismiss;
 function show(key,name,html){
+ if(dialog==='importList'&&key!=='importList')cancelImport();
  if(dialog==='dj'&&key!=='dj')leaveHibi();
  dismiss?.cancel();dismiss=null;
  shade.style.pointerEvents='';sheet.style.transform='';
@@ -811,6 +812,7 @@ function show(key,name,html){
 }
 function close(){
  if(!dialog)return;
+ if(dialog==='importList')cancelImport();
  if(dialog==='dj')leaveHibi();
  if(dialog==='lyrics'){clearTimeout(followTimer);words=[]}
  if(dialog==='matching')csvProgress--;
@@ -1300,9 +1302,34 @@ function createPlaylist(items=[],name='',image=''){
  if(!name)$('#name').focus()
 }
 const platforms=`<div class="providers15">
+ <svg viewBox="0 0 40 40" aria-label="Spotify"><circle cx="20" cy="20" r="19" fill="#1ed760"/><g fill="none" stroke="#08130c" stroke-linecap="round"><path d="M8 14Q21 10 32 16.5" stroke-width="3.4"/><path d="M9.5 20Q20 16.7 30 22" stroke-width="2.9"/><path d="M11 25.8Q20 23 28.5 27.5" stroke-width="2.5"/></g></svg>
+ <svg viewBox="0 0 40 40" aria-label="Apple Music"><defs><linearGradient id="appleRed" x2="0" y2="1"><stop stop-color="#ff5e77"/><stop offset="1" stop-color="#fa233b"/></linearGradient></defs><rect width="38" height="38" x="1" y="1" rx="9" fill="url(#appleRed)"/><path fill="#fff" d="M14 12q0-1.5 1.4-1.8l12.8-2.6q1.5-.3 1.5 1.3v17.2c0 6-9 6.7-9 1.9 0-3.1 3-3.6 5.7-4.1q1.4-.3 1.4-1.5v-9.1L16 15.7v13c0 6.2-9.1 6.5-9.1 1.9 0-3 2.9-3.6 5.7-4.1Q14 26.2 14 25Z"/></svg>
  <svg viewBox="0 0 40 40" aria-label="YouTube Music"><circle cx="20" cy="20" r="19" fill="#ff0033"/><circle cx="20" cy="20" r="12" stroke="white" fill="none"/><path d="M17 13v14l11-7Z" fill="white"/></svg>
  <svg viewBox="0 0 42 40" aria-label="SoundCloud" fill="#ff6615"><path d="M19 29V11a11 11 0 0 1 15 7c10-1 10 11 1 11Z"/>${[7,12,17,15,19].map((n,i)=>`<rect x="${i*3.5}" y="${28-n}" width="2.5" height="${n}" rx="1"/>`).join('')}</svg>
  <svg viewBox="0 0 40 40" aria-label="Bandcamp"><circle cx="20" cy="20" r="19" fill="#459eb5"/><path d="M6 27l8-14h20l-8 14Z" fill="white"/></svg></div>`;
+let publicBatch=null;
+function cancelImport(){
+ if(importSerial){send('cancelImport');importSerial=0}
+ publicBatch=null
+}
+function keepPublic(){
+ const p=publicBatch;if(!p?.songs.length)return;
+ cancelImport();polish(p.songs);createPlaylist(p.songs,p.name)
+}
+function importProgress(v){
+ if(dialog!=='importList'||!importSerial||v.token!==importSerial)return;
+ if(v.total){
+  publicBatch={...v,songs:[]};
+  show('importList','Importar playlist',platforms+'<h3 class="cut">'+esc(v.name)+'</h3><progress class="listMeter" value="0" max="'+v.total+'"></progress><p role="status" id="importCount" class="sub">Buscando coincidencias…</p><div id="keepPublic"></div>')
+  return
+ }
+ const p=publicBatch;if(!p)return;
+ if(v.song)p.songs.push(v.song);
+ $('.listMeter').value=v.checked;
+ $('#importCount').textContent=v.done?p.songs.length+' de '+p.available+' canciones encontradas.'+(p.limited?' La vista pública puede estar incompleta.':''):v.checked+' de '+p.total+' revisadas · '+p.songs.length+' encontradas';
+ if(v.done&&!p.songs.length){cancelImport();return importView('No encontré coincidencias de título y artista. Prueba más tarde.')}
+ if(p.songs.length&&(v.done||!$('#keepPublic button')))$('#keepPublic').innerHTML=primary('keepPublic','check',v.done?'Revisar playlist':'Usar las encontradas')
+}
 function importView(status=''){
  show('importList','Importar playlist',platforms+`<label class="field">${icon('link')}<input type="url" id="url" placeholder="https://…" autocomplete="off"></label><p class="sub">${esc(status)}</p>`+primary('openList','link','Importar'))
 }
@@ -1312,16 +1339,21 @@ const newActions={
  resetImage(){delete db.lists[page().pl].image;save();close();draw()},
  floatControl(){send('bubble',{on:!state.bubble})},
  videoHalo(){db.videoHalo=db.videoHalo===false;save();player.classList.toggle('hasHalo',db.videoHalo);if(!db.videoHalo)$('#halo')?.remove();close()},
- importList(){importView()},
+ keepPublic,importList(){importView()},
  openList(){
   let url;try{url=new URL($('#url').value.trim())}catch{return toast('Revisa el enlace')}
-  if(url.hostname==='open.spotify.com')return toast('Spotify aún no permite importar esta playlist aquí');
-  if(url.protocol!=='https:'||!/(^|\.)(youtube\.com|youtu\.be|soundcloud\.com|bandcamp\.com)$/i.test(url.hostname))return toast('Usa un enlace público compatible');
+  const external=url.hostname==='open.spotify.com'||url.hostname==='music.apple.com';
+  if(external){
+   const valid=url.hostname==='open.spotify.com'?/^\/(?:intl-[a-z]{2}\/)?(?:embed\/)?playlist\/[\da-zA-Z]{22}\/?$/:/^\/[a-zA-Z]{2}\/playlist\/(?:[^/]+\/)?pl\.[A-Za-z0-9_-]{5,100}\/?$/;
+   if(!valid.test(url.pathname))return toast('Pega el enlace público de una playlist');
+   url.search='';url.hash=''
+  }
+  if(url.protocol!=='https:'||url.username||url.password||url.port||!external&&!/(^|\.)(youtube\.com|youtu\.be|soundcloud\.com|bandcamp\.com)$/i.test(url.hostname))return toast('Usa un enlace público compatible');
   if(/(^|\.)(youtube\.com|youtu\.be)$/.test(url.hostname)){
    const id=url.searchParams.get('list');if(!id)return toast('Falta el identificador de la lista');
    url=new URL('https://www.youtube.com/playlist?list='+encodeURIComponent(id))
   }
-  importSerial=++token;send('importUrl',{id:url.href,token:importSerial});
+  publicBatch=null;importSerial=++token;send('importUrl',{id:url.href,token:importSerial});
   show('importList','Buscando playlist',shimmer(3,true))
  },
  wordMode(v){db.wordMode=v;save();lyrics()},
@@ -1438,7 +1470,7 @@ const commands={
  retryCollection(){let p=page();p.failed=false;p.busy=true;p.token=++token;draw();send(p.station?'station':'collection',{token,id:p.cover.id,name:p.name,browse:p.cover.browse,videoId:videoKey(p.cover),artist:p.cover.kind==='artist'})},
  like(){close();toggleLike(modalSong)},likeNow(){toggleLike(current())},
  toList:()=>pickList([modalSong]),saveAll:()=>createPlaylist(visibleTracks,page()?.name||q||''),saveQueue:()=>createPlaylist(queue),
- add(){show('add','Añadir a Biblioteca',action('pickAudio','music','Archivos de audio del teléfono')+action('newList','plus','Crear playlist')+action('importList','link','Importar playlist')+action('restore','download','Recuperar copia de seguridad'))},
+ add(){show('add','Añadir a Biblioteca',action('pickAudio','music','Archivos de audio del teléfono')+action('newList','plus','Crear playlist')+action('restore','download','Recuperar copia de seguridad'))},
  ...newActions,
 
  pickAudio(){close();filter='local';navigate('library');send('pick',{type:1})},
@@ -1604,9 +1636,11 @@ function receive(name,v){
   else if(db.lists[+v.id])db.lists[+v.id].image=v.url;
   save();close();draw();return
  }
+ if(name==='importProgress')return importProgress(v);
  if(name==='importUrl'){
   if(dialog!=='importList'||v.token!==importSerial)return;
-  if(!v.data?.tracks?.length)return importView('Sin canciones disponibles. Comprueba el enlace y la conexión.');
+  importSerial=0;
+  if(!v.data?.tracks?.length)return importView('Sin canciones disponibles. Comprueba que la playlist sea pública y que tengas conexión.');
   polish(v.data.tracks);createPlaylist(v.data.tracks,v.data.name||'Mi playlist');
   if(v.data.more)toast('Se importó una parte de la playlist');return
  }

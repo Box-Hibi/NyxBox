@@ -32,15 +32,43 @@ final class HibiWords {
         if(q.matches("(?:continua|continuar|reanuda|reproduce|dale play|play|sigue|reanuda la musica)"))return "resume_music";
         if(q.matches("(?:(?:pasa a |pon |reproduce )?(?:la )?siguiente(?: cancion)?|salta|saltala)"))return "next_song";
         if(q.matches("(?:vuelve a |pon |reproduce )?(?:la )?anterior(?: cancion)?"))return "previous_song";
-        if(q.matches("(?:recomiendame(?: .*)?|pon(?:me)? (?:algo|musica|otra|algo nuevo|algo para mi)|sorprendeme)"))return "recommend_song";
+        if(q.matches("(?:cambia (?:de )?(?:ambiente|musica|ritmo)|otra mezcla|recomiendame|pon(?:me)? (?:algo|musica|otra|algo nuevo|algo para mi)|sorprendeme)"))return "recommend_song";
         return "";
+    }
+    // Preserve a literal request before routing open-ended commands to the model.
+    static String literal(String query){
+        String q=clean(query).replaceFirst("^(?:(?:oye|dj|hibi|por favor) +)*","");
+        if(q.isEmpty()||negative(q)||!shortcut(q).isEmpty())return "";
+        if(q.matches("^(adelanta|atrasa|salta|retrocede|avanza|ve a|mueve|ir a|busca el minuto) .*"))return "";
+        String t=track(q);
+        if(t.isEmpty())t=q;
+        t=t.replaceFirst("^(?:recomiendame |quiero |dame )?(?:algo |una |temas |canciones |(?:una )?cancion |musica |lo (?:nuevo|mejor) )?(?:del (?:grupo|artista|cantante) |de |del |a )","")
+           .replaceFirst("^(?:musica |canciones |algo )?(?:del artista |de |a )","")
+           .replaceFirst("^(?:ponme |pon |busca |quiero escuchar |recomiendame )","")
+           .replaceFirst("^(?:una |algo |musica |canciones |una cancion )de ","")
+           .replaceFirst(" por favor$","").trim();
+        return t.isEmpty()?q:t;
+    }
+    static boolean artistRequest(String raw){
+        return clean(raw).matches(".*\\b(?:una|algo|musica|canciones|cancion|tema|temas|lo mejor|lo nuevo) de .+")
+            ||clean(raw).matches(".*\\b(?:pon|ponme|escuchar|reproduce) a .+");
+    }
+    static boolean artistIs(String raw,String artist){
+        String q=clean(raw);
+        if(q.isEmpty())return false;
+        String a=clean(artist).replaceFirst(" (?:topic|oficial|official|vevo)$","");
+        if(q.equals(a))return true;
+        for(String credit:artist.split("(?i)\\s*(?:,|&|;|\\s+(?:feat\\.?|ft\\.?|x|y|con)\\s+)\\s*"))
+            if(clean(credit).equals(q))return true;
+        return false;
     }
     static int score(String query,String title,String artist){
         String q=clean(query),t=clean(title),a=clean(artist);
         if(t.isEmpty()||q.isEmpty())return 0;
         if(q.equals(t+" de "+a)||q.equals(t+" "+a)||q.equals(a+" "+t))return 120;
+        if(q.equals(a))return 115;
+        if(artistIs(q,artist))return 112;
         if(q.equals(t))return 110;
-        if(q.equals(a))return 100;
         if((" "+t+" ").contains(" "+q+" "))return 90;
         String hay=" "+t+" "+a+" ";
         int words=0;

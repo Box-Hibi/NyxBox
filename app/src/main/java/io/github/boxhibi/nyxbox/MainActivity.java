@@ -22,6 +22,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     TextureView texture;
     CatIntro intro;
     Deck deck;
+    final PlaylistImport importing=new PlaylistImport(this);
     final Hibi hibi=new Hibi(this);
     final HibiMic mic=new HibiMic(this);
     final Community community=new Community(this);
@@ -243,7 +244,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         monitor(watching);main.removeCallbacks(tick);super.onPause();
     }
     @Override public void onDestroy(){
-        dropCurtain();mic.cancel();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
+        dropCurtain();importing.cancel();mic.cancel();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
         if(deck!=null){deck.ui=null;deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
         io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
@@ -265,7 +266,13 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                     if(cmd.equals("ready")){if(!ready)intro.reveal(web,a.optBoolean("motion",true));ready=true;applyTopInset();initial();return;}
                     if(deck==null){event("toast","El reproductor se está iniciando");return;}
                     switch(cmd){
-                        case "importUrl","search","collection","lyrics","feed","station","artistMeta" -> network(cmd,a);
+                        case "importUrl" -> {
+                            String url=PublicPlaylist.page(a.optString("id"));
+                            if(url.isEmpty())network(cmd,a);
+                            else importing.start(a,url.startsWith("https://music.apple.com/")?a.getString("id").split("[?#]",2)[0]:url);
+                        }
+                        case "cancelImport" -> importing.cancel();
+                        case "search","collection","lyrics","feed","station","artistMeta" -> network(cmd,a);
                         case "bubble" -> {
                             if(a.optBoolean("on")&&!android.provider.Settings.canDrawOverlays(MainActivity.this)){
                                 launchBubble=true;
