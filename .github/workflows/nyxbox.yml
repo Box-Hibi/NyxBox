@@ -52,7 +52,7 @@ jobs:
         with:
           gradle-version: 8.14.3
       - name: Build
-        run: gradle -PnyxPreview :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
+        run: gradle -PnyxPreview -PnyxHibiTrial :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
       - name: Verify APK
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk NyxBox-1.8.1-prueba.apk
@@ -92,7 +92,7 @@ jobs:
           adb shell wm density 320
           adb install -t NyxBox-1.8.1-prueba.apk
           adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          pkg=io.github.boxhibi.nyxbox.preview
+          pkg=io.github.boxhibi.nyxbox.preview.hibi
           activity=$pkg/io.github.boxhibi.nyxbox.MainActivity
           adb shell am start -W -n "$activity"
           sleep 5

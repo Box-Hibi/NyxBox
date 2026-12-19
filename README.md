@@ -1,13 +1,27 @@
-# NyxBox 1.8.0
+# NyxBox 1.8.1
 
 Reproductor para Android con interfaz en español, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. NyxBox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
 
 [Mapa de pantallas y comparación con Mochy](docs/EXPERIENCIA.md) · [Pruebas y limitaciones](docs/PRUEBAS.md) · [Licencia](LICENSE)
 
+## DJ Hibi en la 1.8.1
+
+Abre **Perfil → DJ Hibi**. Puedes comparar **Dora** y **Alex** con **Probar voz**, sin cambiar de canción. El timbre es independiente de los estilos **Natural**, **Suave** y **Enérgica**. Ambos usan Kokoro-82M y se incluyen en la aplicación. El archivo de la segunda voz añade unos 522 kB antes de comprimir.
+
+Hibi puede mencionar una canción de tus favoritos, relacionarla con otro tema que escuchaste del mismo artista o recuperar una canción que lleva tiempo sin sonar. Se usa el historial, las estadísticas disponibles y los créditos de las canciones. Las presentaciones combinan frases escritas para Hibi con esos datos. Si un título es demasiado largo o tiene caracteres difíciles de pronunciar, Hibi puede omitirlo. El saludo personal se reserva para el inicio. El volumen baja gradualmente mientras Hibi habla y se recupera al terminar.
+
+En **Comentarios** puedes elegir cuánto quieres oír.
+
+- **Radio** es el modo inicial. Al pedir una recomendación o una canción, puede presentarla. Durante la reproducción puede comentar cada tres avances automáticos de la cola existente. Los saltos manuales no cuentan. Las intervenciones se suspenden al salir de la app y se omiten si llegan tarde, si estás viendo un vídeo o si tienes abierta otra hoja de opciones.
+- **A pedido** permite escuchar la presentación de una recomendación. Las búsquedas por título inician la música directamente.
+- **Sin voz** desactiva los comentarios y conserva las órdenes de voz, la escritura y la prueba de timbre.
+
+La selección de voz, estilo, portada integrada y comentarios se incluye en las copias de preferencias. Las dos voces son propias de la distribución de Kokoro. La función no necesita una cuenta de Spotify.
+
 ## DJ Hibi y reproducción en la 1.8.0
 
 - Toca el gato del reproductor para escuchar una recomendación. Si prefieres elegir tú, toca el micrófono de la fila inferior y di «Busca Me rehúso de Danny Ocean y reprodúcela», «Pausa» o «Siguiente canción». También puedes escribir. La elección usa la cola actual. Si el tema no figura en ella, Hibi lo inserta después del actual y salta a esa posición.
-- En **Perfil → DJ Hibi** puedes escuchar **Natural**, **Suave** y **Enérgica** con **Probar voz** sin cambiar de canción. Elige **Tinta**, **Pulso**, **Cromo** o una foto de tu galería. Los tres estilos de voz usan la misma voz española Dora de Kokoro-82M. Las frases cambian con el momento del día y la relación que tengas con la canción. La primera síntesis de una frase puede tardar. Se conserva una caché limitada de saludos en el teléfono.
+- En **Perfil → DJ Hibi** puedes escuchar **Natural**, **Suave** y **Enérgica** con **Probar voz** sin cambiar de canción. Elige **Tinta**, **Pulso**, **Cromo** o una foto de tu galería. La versión 1.8.0 incluía únicamente la voz española Dora de Kokoro-82M. Las frases cambian con el momento del día y la relación que tengas con la canción. La primera síntesis de una frase puede tardar. Se conserva una caché limitada de saludos en el teléfono.
 - El permiso de micrófono se solicita al intentar dictar. Se escucha una petición por toque, hasta 15 segundos. Puedes detenerla tocando de nuevo el micrófono o cerrando el panel. Al salir de la app se detiene la captura. NyxBox no guarda grabaciones del micrófono.
 - Se usa el reconocimiento local disponible a partir de Android 12 con el idioma español instalado. Si falta, puedes escribir o seleccionar expresamente el dictado del sistema para una petición. Este último puede usar internet. El análisis del historial, las órdenes rápidas, Cactus y la síntesis se ejecutan en el teléfono. Si no hay coincidencia en tu música y hay conexión, se consulta el catálogo elegido con los términos de búsqueda. El modo local evita esa consulta.
 - Modificar una búsqueda de videoclip conserva el audio y la cola. Abrir un artista mientras llegan resultados ya no bloquea el buscador. Eliminar una canción repetida quita solo la fila elegida. La selección de calidad se mantiene para los rangos de una lectura y se vuelve a evaluar al abrir otra. Las portadas se pueden volver a guardar al borrar y descargar otra vez el mismo audio.
@@ -24,7 +38,9 @@ Reproductor para Android con interfaz en español, biblioteca local y recomendac
 
 ### Probar en paralelo
 
-El flujo [NyxBox Android](https://github.com/Box-Hibi/NyxBox/actions/workflows/nyxbox.yml) genera **NyxBox Prueba** con el identificador `io.github.boxhibi.nyxbox.preview`, SDK 36 y la firma de depuración del ejecutor. Descomprime el artefacto NyxBox-Android e instala la APK de su interior. La biblioteca queda separada de la app habitual. La compilación normal conserva el identificador original y el SDK 37. Otra compilación de prueba puede necesitar desinstalar únicamente la edición Prueba por el cambio de firma.
+El flujo [NyxBox Android](https://github.com/Box-Hibi/NyxBox/actions/workflows/nyxbox.yml) usa `-PnyxPreview -PnyxHibiTrial` para crear **NyxBox Hibi** con el identificador `io.github.boxhibi.nyxbox.preview.hibi`, SDK 36 y firma de prueba. La puedes instalar junto a NyxBox y NyxBox Prueba 1.8.0. La variante de prueba habitual sigue disponible con `-PnyxPreview` y la compilación normal conserva el identificador original y el SDK 37.
+
+Las bibliotecas están separadas. Si quieres llevar tus favoritas a Hibi, abre **Perfil → Datos y almacenamiento → Exportar copia JSON** en la aplicación anterior. En NyxBox Hibi abre la misma pantalla y elige **Importar copia JSON**. La copia de la 1.8.0 incluye playlists, favoritos, letras y preferencias. El historial y las descargas permanecen en la aplicación anterior. Elige un nombre en la nueva edición y escucha música para que Hibi vaya conociendo tus gustos.
 
 ## Novedades de la 1.6.0
 

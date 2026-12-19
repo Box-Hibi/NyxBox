@@ -8,8 +8,10 @@ android {
         testInstrumentationRunner "io.github.boxhibi.nyxbox.PlaybackCheck"
         minSdk 26
         targetSdk 36
-        manifestPlaceholders = [nyxLabel: project.hasProperty('nyxPreview') ? 'NyxBox Prueba' : 'NyxBox']
-        if(project.hasProperty('nyxPreview')) applicationIdSuffix ".preview"
+        def preview = project.hasProperty('nyxPreview')
+        def hibiTrial = preview && project.hasProperty('nyxHibiTrial')
+        manifestPlaceholders = [nyxLabel: hibiTrial ? 'NyxBox Hibi' : preview ? 'NyxBox Prueba' : 'NyxBox']
+        if (preview) applicationIdSuffix = hibiTrial ? '.preview.hibi' : '.preview'
         versionCode 10
         versionName "1.8.1"
     }
