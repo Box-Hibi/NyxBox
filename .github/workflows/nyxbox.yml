@@ -33,6 +33,9 @@ jobs:
           done
         continue-on-error: true
       - run: node tools/prepare.mjs --verify-only
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
       - uses: actions/cache@v4
         id: radio
         with:
