@@ -2,7 +2,7 @@ name: NyxBox Android
 on:
   workflow_dispatch:
   push:
-    branches: [nyx-1.7, nyx-1.8, nyx-1.8.1]
+    branches: [nyx-1.7, nyx-1.8, nyx-1.8.1, nyx-1.9]
 permissions:
   contents: read
 concurrency:
@@ -17,6 +17,27 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Check public playlist formats
+        run: |
+          node --input-type=module <<'JS'
+          for(const url of ['https://open.spotify.com/embed/playlist/37i9dQZEVXbJlM6nvL1nD1','https://music.apple.com/ec/playlist/top-100-ecuador/pl.41b0d399afea495699dbc7660994a96c']){
+            const r=await fetch(url,{headers:{'User-Agent':'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36'},signal:AbortSignal.timeout(18000)});const html=await r.text();
+            console.log('Meta page',r.status,html.length,html.match(/<title>([^<]+)/)?.[1]);
+            for(const m of html.matchAll(/<script([^>]+)>([^<]+)<\/script>/g)){
+              if(!/NEXT_DATA|serialized-server-data|ld\+json/.test(m[1]))continue;
+              const obj=JSON.parse(m[2]);console.log('Meta json',m[1].slice(0,90),Object.keys(obj).slice(0,20).join(','));
+              function walk(a,p){
+                if(!a||typeof a!=='object'||p.length>105)return;
+                if(Array.isArray(a)){
+                  if(a.length>=10&&a[0]&&typeof a[0]==='object')console.log('Meta tracks',p,a.length,Object.keys(a[0]).join(',').slice(0,330),JSON.stringify([a[0].title,a[0].subtitle,a[0].artistName,a[0].name,a[0].byArtist]).slice(0,170));
+                  a.slice(0,p.endsWith('sections')?6:1).forEach((x,i)=>walk(x,p+'.'+i))
+                }else for(let k of Object.keys(a))if(typeof a[k]==='object')walk(a[k],p+'.'+k)
+              }
+              walk(obj,'')
+            }
+          }
+          JS
+        continue-on-error: true
       - run: npm install --no-save playwright@1.55.1
       - run: CHROME_BIN=$(which google-chrome) node tests/interface.cjs
       - uses: actions/upload-artifact@v4
@@ -55,12 +76,12 @@ jobs:
         run: gradle -PnyxPreview -PnyxHibiTrial :app:assembleDebug :app:assembleDebugAndroidTest --no-daemon
       - name: Verify APK
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk NyxBox-1.8.1-prueba.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose NyxBox-1.8.1-prueba.apk
+          cp app/build/outputs/apk/debug/app-debug.apk NyxBox-1.9.0-prueba.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose NyxBox-1.9.0-prueba.apk
       - uses: actions/upload-artifact@v4
         with:
           name: NyxBox-Android
-          path: NyxBox-1.8.1-prueba.apk
+          path: NyxBox-1.9.0-prueba.apk
       - name: Android emulator
         timeout-minutes: 10
         run: |
@@ -90,9 +111,9 @@ jobs:
           adb shell input keyevent 82
           adb shell wm size 720x1520
           adb shell wm density 320
-          adb install -t NyxBox-1.8.1-prueba.apk
+          adb install -t NyxBox-1.9.0-prueba.apk
           adb install -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-          pkg=io.github.boxhibi.nyxbox.preview.hibi
+          pkg=io.github.boxhibi.nyxbox.preview.pulso
           activity=$pkg/io.github.boxhibi.nyxbox.MainActivity
           adb shell am start -W -n "$activity"
           sleep 5
