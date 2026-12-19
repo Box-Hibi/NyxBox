@@ -65,3 +65,39 @@ header:has(.libraryTools) h1{font-size:clamp(21px,6.5vw,30px)}
 .providers15 svg{width:clamp(33px,10vw,44px);height:auto}
 .listMeter{width:100%;height:7px;accent-color:var(--accent);margin:20px 0 9px}
 #keepPublic .primary{width:100%;margin-top:12px}
+
+#sheet[data-view=dj]{background:linear-gradient(175deg,#2b1d1a 0,#151517 16rem,#121214 100%);--accent:#ff895e}
+#sheet[data-view=dj] .djCard{isolation:isolate;position:relative;overflow:hidden;background:radial-gradient(ellipse at 0 16%,#913d20b5,transparent 73%),#272427;border:1px solid #ffffff13;box-shadow:0 10px 20px #11070421}
+.djLead{min-height:110px}.djLead p{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+#airToggle .primary{background:#fff8f4;color:#251813;gap:7px;font-weight:650}
+#airToggle .icon{background:#ffffff14}
+#sheet[data-view=dj] .djAvatar{width:clamp(92px,28vw,132px);box-shadow:0 8px 20px #290d0844;transform:rotate(-3deg);overflow:hidden}
+.hibiPic.sleeve.pulse{background-position:50% 33.7%;position:relative}
+.ears{display:none;width:100%;height:100%;position:absolute;inset:0}
+.hasDj.isPlaying .ears{display:block}
+.air{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:#ffc9b0;display:flex;align-items:center;gap:7px;margin-bottom:7px}
+.meterDj{display:flex;align-items:center;gap:2px;height:14px}
+.meterDj i{border-radius:2px;height:6px;width:3px;background:#ff8b50}
+.meterDj i:nth-child(2){height:12px}.meterDj i:nth-child(3){height:9px}.meterDj i:nth-child(4){height:4px}
+.djSuggestions{display:flex;gap:8px;overflow-x:auto;margin:-3px 0 12px;scrollbar-width:none}
+.djSuggestions .choice{flex:none;font-size:13px;min-height:41px;background:#ffffff0c;color:#f7e7e2;padding:0 14px;border:1px solid #ffffff12;border-radius:24px}
+.djOptions .choice.active{background:#ffddcf;color:#2b170d}
+.breakSwitch{display:flex;align-items:center;justify-content:space-between;width:100%;min-height:48px;margin:0 0 8px;font-size:14px;padding:0 6px}
+.breakSwitch span{display:flex;align-items:center;padding:3px;border-radius:15px;width:44px;height:26px;background:#55555a}
+.breakSwitch span:before{content:'';background:white;width:20px;height:20px;border-radius:50%;transition:transform .22s}
+.breakSwitch[aria-checked=true] span{background:#f25d2c}
+.breakSwitch[aria-checked=true] span:before{transform:translateX(18px)}
+.hasDj .top .djKey{box-shadow:0 0 0 2px #ff7140,0 0 0 5px #ff874024}
+.speakingDj .top .djKey{box-shadow:0 0 0 2px #fff3e8,0 0 0 5px #ff6a37,0 0 14px #ff974555}
+@media(prefers-reduced-motion:no-preference){
+ body.hasDj.isPlaying:not(.still,.suspended) .earTip{transform-origin:858px 363px;animation:earTwitch 3.8s ease-in-out infinite}
+ body.hasDj.isPlaying:not(.still,.suspended) .whiskers{transform-origin:873px 511px;animation:whiskerTwitch 2.8s ease-in-out infinite}
+ body.hasDj.isPlaying:not(.still,.suspended) .meterDj i{animation:airBeat .95s ease-in-out alternate infinite}
+ body.hasDj.isPlaying:not(.still,.suspended) .meterDj i:nth-child(2n){animation-delay:-.6s}
+ body.hasDj.isPlaying:not(.still,.suspended) .meterDj i:nth-child(3){animation-delay:-1.15s}
+ body.speakingDj:not(.still,.suspended) .djAvatar,body.speakingDj:not(.still,.suspended) .djKey .hibiPic{animation:radioBeat .66s ease-in-out infinite alternate}
+}
+@keyframes earTwitch{0%,48%,60%,76%,100%{transform:rotate(0)}53%,68%{transform:rotate(9deg) skewX(-2deg)}}
+@keyframes whiskerTwitch{0%,46%,66%,100%{transform:rotate(0)}54%{transform:rotate(15deg)}59%{transform:rotate(-8deg)}}
+@keyframes airBeat{0%{transform:scaleY(.38)}45%{transform:scaleY(1.3)}100%{transform:scaleY(.75)}}
+@keyframes radioBeat{from{transform:rotate(-2deg)}to{transform:rotate(1deg) scale(1.045)}}

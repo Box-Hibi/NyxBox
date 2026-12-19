@@ -1,27 +1,67 @@
 'use strict';
 let discordProfile={},themes16=[],pendingTheme,sharedSelection;
 const communitySeed={"version":1,"themes":[{"format":"nyx-theme-1","name":"Órbita","theme":"#a897ff","style":"immersive","lineStyle":"wave","shape":"glass","backdrop":"art"},{"format":"nyx-theme-1","name":"Menta","theme":"#65edbd","style":"classic","lineStyle":"bars","shape":"circle","backdrop":"black"},{"format":"nyx-theme-1","name":"Cereza","theme":"#ff729d","style":"vinyl","lineStyle":"light","shape":"pill","backdrop":"tint"},{"format":"nyx-theme-1","name":"Polar","theme":"#83caff","style":"poster","lineStyle":"steps","shape":"squircle","backdrop":"art"}]};
-const hibiLooks={ink:'Tinta',pulse:'Pulso',chrome:'Cromo'},hibiMoods={natural:'Natural',soft:'Suave',up:'Enérgica'};
+const hibiLooks={pulse:'Pulso',ink:'Tinta',chrome:'Cromo'},hibiMoods={natural:'Natural',soft:'Suave',up:'Enérgica'};
+const pulseMotion=`<svg class="ears" viewBox="532 186 472 472" aria-hidden="true">
+ <path fill="#ff4a08" d="M865 304L924 289 931 320 917 370 897 366Z"/>
+ <path fill="#100f0e" d="M864 300Q894 310 912 374L900 387 873 321Z"/>
+ <path class="earTip" fill="#fff5e7" stroke="#0d0c0a" stroke-width="6" stroke-linejoin="round" d="M812 340Q876 301 917 299Q925 328 887 415 M810 341L824 352"/>
+ <path fill="#fff5e7" d="M822 355L864 330 886 410 871 422Z"/>
+ <g class="whiskers" fill="none" stroke="#fff5e7" stroke-linecap="round" stroke-width="5"><path d="M878 498l33 6m-40 11l30 20"/></g>
+ </svg>`;
+let air=false,airCaption='';
+function setAir(v){
+ const live=!!v.active,line=v.caption||'';
+ air=live;airCaption=line;
+ document.body.classList.toggle('hasDj',air);
+ document.body.classList.toggle('speakingDj',!!line);
+ if(dialog!=='dj')return;
+ const label=$('#airLabel');
+ if(label)label.textContent=air?(state.playing?'En el aire':'En pausa'):'Tu radio';
+ const btn=$('#airToggle');if(btn)btn.innerHTML=radioButtons();
+ const s=$('#djStatus');if(s)s.textContent=line||(air?current()?.title||'En el aire':'¿Qué te apetece escuchar?')
+}
+function radioButtons(){
+ return primary('djMix',air?'shuffle':'play',air?'Cambiar de aire':(db.hibiComment||'radio')==='radio'?'Iniciar radio':'Elige por mí')+
+   (air?I('djCancel','close','Apagar la radio'):I('djCancel','close','Cancelar petición'))
+}
 function hibiImage(cover=false){
  if(profilePic(db.hibiImage))return artwork({cover:db.hibiImage},false,'hibiPic');
- const style=Object.prototype.hasOwnProperty.call(hibiLooks,db.hibiLook)?db.hibiLook:'ink';
- return '<span aria-hidden="true" class="hibiPic '+style+(cover?' sleeve':' badgeArt')+'"></span>'
+ const style=Object.prototype.hasOwnProperty.call(hibiLooks,db.hibiLook)?db.hibiLook:'pulse';
+ return '<span aria-hidden="true" class="hibiPic '+style+(cover?' sleeve':' badgeArt')+'">'+(style==='pulse'&&cover?pulseMotion:'')+'</span>'
 }
 const hibiMicIcon='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10.5v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg>';
 function micButton(action){return B(action,hibiMicIcon,'icon hibiMic','','Hablar con DJ Hibi')}
-function ranking(){
- const frequent=popular(),pool=uniq([...library,...db.history,...all(),...frequent,...queue,...feedTracks()]).filter(t=>t.kind==='song'&&/^(content|https):\/\//.test(t.id));
- const local=new Set(library.map(t=>t.id)),likes=new Set(db.likes.map(t=>t.id)),artists=new Map(),counts=new Map();
- function score(t,weight){if(t.artist)artists.set(t.artist,(artists.get(t.artist)||0)+weight)}
- frequent.forEach(t=>{let x=Math.log1p((+t.seconds||0)/40);score(t,x);counts.set(t.id,x)});
- db.likes.forEach(t=>score(t,1.5));db.history.slice(0,30).forEach((t,i)=>score(t,(30-i)/15));
- const online=navigator.onLine!==false;
- const recents=new Set(db.history.slice(0,4).map(t=>t.id));
- return pool.filter(t=>online||local.has(t.id)).map(t=>{
-  const rank=(t.id===current()?.id?-100:0)+(local.has(t.id)?4:0)+(likes.has(t.id)?3:0)
-   +Math.min(6,artists.get(t.artist)||0)+(counts.get(t.id)||0)-(recents.has(t.id)?4:0)+Math.random()*1.2;
-  return {rank,t}
- }).sort((a,b)=>b.rank-a.rank).slice(0,300).map(x=>x.t)
+function ranking(change=false){
+ const frequent=popular(),local=new Set(library.map(t=>t.id)),liked=new Set(db.likes.map(t=>t.id));
+ const online=navigator.onLine!==false&&db.src!=='local';
+ const pool=uniq([...library,...db.history,...all(),...frequent,...queue,...feedTracks()]).filter(t=>t.kind==='song'&&/^(content|https):\/\//.test(t.id)&&(online||local.has(t.id)));
+ const norm=s=>(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+- topic$/,'').trim();
+ const who=t=>norm(t?.artist).split(/,| & | x /)[0];
+ const key=t=>norm(t.title)+'|'+who(t);
+ const artists=new Map(),counts=new Map(),recent=new Map(),now=current();
+ const weight=(t,w)=>{if(who(t))artists.set(who(t),(artists.get(who(t))||0)+w)};
+ frequent.forEach(t=>{const w=Math.log1p((+t.seconds||0)/80);weight(t,w);counts.set(t.id,w)});
+ db.likes.forEach(t=>weight(t,.6));
+ db.history.slice(0,16).forEach((t,i)=>{weight(t,.3);recent.set(key(t),i)});
+ const fresh=new Set(),ranked=[];
+ for(const t of pool){
+  const k=key(t),a=who(t);
+  if(fresh.has(k))continue;fresh.add(k);
+  const gap=recent.get(k);
+  const points=Math.random()*3+(liked.has(t.id)?1.25:0)+(local.has(t.id)?.8:0)+
+    Math.min(1.9,artists.get(a)||0)+Math.min(1,counts.get(t.id)||0)-
+    (gap==null?0:22-gap)-(t.id===now?.id||now&&k===key(now)?70:0)-(change&&a===who(now)?5:0);
+  ranked.push({t,a,points})
+ }
+ ranked.sort((a,b)=>b.points-a.points);
+ const spaced=[],last=[who(now),who(db.history[1])].filter(Boolean);
+ while(ranked.length&&spaced.length<60){
+  let i=ranked.findIndex(x=>!last.includes(x.a)&&x.points>=ranked[0].points-6);
+  if(i<0)i=0;
+  const [v]=ranked.splice(i,1);spaced.push(v.t);last.unshift(v.a);last.length=2
+ }
+ return spaced.concat(ranked.slice(0,240).map(v=>v.t))
 }
 function hibiPanel(){
  const variants=action=>{
@@ -32,30 +72,35 @@ function hibiPanel(){
  };
  show('dj','DJ Hibi',`<div class="djCard">
  <div class="djLead">${B('choosePicture',hibiImage(true),'djAvatar','hibi','Elegir una foto de la galería')}
- <div><h2>Hola, ${esc(trimmedName())}</h2><p id="djStatus" role="status" aria-live="polite">¿Qué te apetece escuchar?</p></div></div>
- <div class="buttons">${primary('djMix','play','Elige por mí')+I('djCancel','close','Cancelar petición')}</div></div>
+ <div><small class="air"><span class="meterDj"><i></i><i></i><i></i><i></i></span><b id="airLabel">${air?'En el aire':'Tu radio'}</b></small><h2>Hola, ${esc(trimmedName())}</h2><p id="djStatus" role="status" aria-live="polite">${esc(airCaption||(air?current()?.title:'')||'¿Qué te apetece escuchar?')}</p></div></div>
+ <div id="airToggle" class="buttons">${radioButtons()}</div></div>
  <div class="field">${micButton('djMic')}<input maxlength="240" id="djPrompt" aria-label="Petición para DJ Hibi" placeholder="Pon una canción…" enterkeyhint="send">${I('djAsk','arrow','Enviar petición')}</div>
  <div id="systemVoice" hidden><p>El dictado de Android puede procesar tu voz por internet.</p>${B('djSystem','Usar una vez','choice')}</div>
- <p class="djHint">Prueba «Busca Me rehúso de Danny Ocean y reprodúcela» o «Siguiente canción».</p>
+ <div class="djSuggestions">${suggestions().map(s=>B('djTry',esc(s),'choice',s)).join('')}</div>
  <div class="line"><h3 class="grow">Voz</h3>${B('djPreview',icon('play',true,15)+'Probar voz','djPreview')}</div>
- <div class="djOptions duo" role="group" aria-label="Voz">${variants('djSpeaker')}</div>
+ <div class="djOptions" role="group" aria-label="Voz">${variants('djSpeaker')}</div>
  <div class="djOptions" role="group" aria-label="Estilo de voz">${variants('djMood')}</div>
  <h3 class="djCommentTitle">Comentarios</h3>
  <div class="djOptions" role="group" aria-label="Comentarios de Hibi">${variants('djComment')}</div>
  <p class="djHint" id="commentHint">${commentHint[db.hibiComment||'radio']}</p>
+ ${B('djBreaks','Durante la canción<span></span>','breakSwitch','','Permitir comentarios durante la canción').replace('<button ','<button role="switch" aria-checked="'+(db.hibiBreaks!==false)+'" ')}
  <div class="line"><h3 class="grow">Portada y botón</h3>${B('choosePicture','Mi foto','djPreview','hibi','Elegir foto de la galería')}</div>
  <div class="djOptions">${variants('djLook')}</div>
  <p class="sub">El micrófono solo se activa al tocarlo. Tu historial y la voz de Hibi se procesan en el teléfono. Para buscar fuera de tu biblioteca se envía el título al catálogo.</p>`)
 }
+function suggestions(){
+ const names=[...new Set([current(),...db.likes,...db.history,...feedTracks()].map(t=>t?.artist?.split(/,| & /)[0]).filter(a=>a&&a.length<28&&a!=='Artista'))];
+ return ['Sorpréndeme',...names.slice(0,3).map(a=>'Algo de '+a)]
+}
 function leaveHibi(){send('leaveHibi')}
-const hibiSpeakers={dora:'Dora',alex:'Alex'},hibiComments={radio:'Radio',ask:'A pedido',off:'Sin voz'};
+const hibiSpeakers={pulso:'Pulso',dora:'Dora',alex:'Alex'},hibiComments={radio:'Radio',ask:'A pedido',off:'Sin voz'};
 const commentHint={
- radio:'Hibi presenta tu elección y comenta cada tres avances automáticos mientras la app está visible.',
+ radio:'Hibi elige la música y presenta cada canción. Apaga la radio con la × junto al botón de mezcla.',
  ask:'Hibi habla solo al pedir una recomendación. Las canciones que pidas por nombre suenan directamente.',
  off:'Reproduce sin locución. Puedes seguir hablando con Hibi y probar las voces.'
 };
 function hibiContext(t,segue=false){
- const prefs={name:db.name||'',speaker:db.hibiSpeaker||'dora',mood:db.hibiMood||'natural',comment:db.hibiComment||'radio'};
+ const prefs={name:db.name||'',speaker:db.hibiSpeaker||'pulso',breaks:db.hibiBreaks!==false,mood:db.hibiMood||'natural',comment:db.hibiComment||'radio'};
  if(!t)return prefs;
  const other=t.artist&&db.history.find(h=>h.artist===t.artist&&h.id!==t.id&&h.title!==t.title);
  const recent=db.history.some(h=>h.id===t.id);
@@ -66,14 +111,15 @@ function hibiContext(t,segue=false){
  return {...prefs,reason,previous:other?.title||''}
 }
 function requestHibi(query='',preview=false){
- const songs=preview&&current()?[current()]:ranking();
+ const songs=preview&&current()?[current()]:ranking(air);
+ const cues=preview?[]:songs.slice(0,55).map(t=>{const {reason,previous}=hibiContext(t);return {id:t.id,reason,previous}});
  const prefs=hibiContext(songs[0]);
  $('#djStatus').textContent='Preparando…';
- send('hibi',{query,...prefs,songs:preview?songs.slice(0,1):songs,provider:db.src,online:navigator.onLine!==false,preview})
+ send('hibi',{query,...prefs,current:current()?.id||'',cues,songs:preview?songs.slice(0,1):songs,provider:db.src,online:navigator.onLine!==false,preview})
 }
 const hibiControls={
- djLook:['hibiLook',hibiLooks,'ink'],djMood:['hibiMood',hibiMoods,'natural'],
- djSpeaker:['hibiSpeaker',hibiSpeakers,'dora'],djComment:['hibiComment',hibiComments,'radio']
+ djLook:['hibiLook',hibiLooks,'pulse'],djMood:['hibiMood',hibiMoods,'natural'],
+ djSpeaker:['hibiSpeaker',hibiSpeakers,'pulso'],djComment:['hibiComment',hibiComments,'radio']
 };
 function hibiChange(key,value){
  const [setting,options]=hibiControls[key];
@@ -86,10 +132,12 @@ function hibiChange(key,value){
  }
  if(key==='djComment'){
   $('#commentHint').textContent=commentHint[value];
-  if(value!=='radio'){send('stopHibiRadio');$('#djStatus').textContent='¿Qué te apetece escuchar?'}
+  $('#airToggle').innerHTML=radioButtons();
+  if(value!=='radio'){setAir({active:false});send('stopHibiRadio');$('#djStatus').textContent='¿Qué te apetece escuchar?'}
  }
+ if(air)send('hibiSettings',hibiContext());
  save();
- for(const el of $$('#sheet [data-do='+key+']')){
+ for(const el of $('#sheet [data-do='+key+']')){
   const active=el.dataset.a===value;
   el.classList.toggle('active',active);el.setAttribute('aria-pressed',String(active))
  }
@@ -152,13 +200,7 @@ function previewTheme(t){
  show('preview16',t.name,`<div class="themeDemo" style="--accent:${t.theme}">${styleScene(current()||db.history[0],t.style,skins[t.style])}</div>`+primary('apply16','check','Guardar y aplicar'))
 }
 function socialEvent(name,v){
- if(name==='hibiSegue'){
-  if(foreground&&!document.hidden&&(!dialog||dialog==='dj')&&!state.video&&(db.hibiComment||'radio')==='radio'){
-   const song=queue.find(t=>t.id===v);
-   if(song)send('hibiSegue',{id:v,...hibiContext(song,true)})
-  }
-  return true
- }
+ if(name==='hibiAir'){setAir(v);return true}
  if(name==='hibiListening'){
   if(dialog!=='dj')return true;
   const el=$('[data-do=djMic]');if(!el)return true;
@@ -179,7 +221,9 @@ function socialEvent(name,v){
  return false
 }
 const socialActions={
- dj(){hibiPanel();requestHibi()},djSetup:hibiPanel,djMix:()=>requestHibi(),djCancel:()=>send('cancelHibi'),
+ dj:hibiPanel,
+ djTry(q){$('#djPrompt').value=q;requestHibi(q)},
+ djBreaks(){db.hibiBreaks=db.hibiBreaks===false;save();$('[data-do=djBreaks]').setAttribute('aria-checked',String(db.hibiBreaks));if(air)send('hibiSettings',hibiContext())},djSetup:hibiPanel,djMix:()=>requestHibi(),djCancel:()=>send('cancelHibi'),
  djListen(){hibiPanel();send('listenHibi')},djMic:()=>send('listenHibi'),
  djSystem(){$('#systemVoice').hidden=true;send('listenHibi',{system:true})},
  djPreview:()=>requestHibi('',true),djLook:v=>hibiChange('djLook',v),djMood:v=>hibiChange('djMood',v),

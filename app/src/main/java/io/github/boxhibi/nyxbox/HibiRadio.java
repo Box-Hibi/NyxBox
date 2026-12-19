@@ -1,0 +1,248 @@
+package io.github.boxhibi.nyxbox;
+
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.net.Uri;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.Player;
+import java.io.File;
+import java.util.*;
+import java.util.concurrent.*;
+import org.json.*;
+
+/** One radio per playback service. No Activity, microphone or WebView is retained. */
+final class HibiRadio implements Player.Listener {
+    final Deck deck;
+    private final ExecutorService engine=Executors.newSingleThreadExecutor();
+    private final ExecutorService discovery=Executors.newSingleThreadExecutor();
+    private final ArrayDeque<JSONObject> pool=new ArrayDeque<>();
+    private final Set<String> seen=new HashSet<>(),keys=new HashSet<>();
+    private final Map<String,JSONObject> context=new HashMap<>();
+    private volatile int generation;
+    private int block,played,turn;
+    private boolean fetching,interlude,ducked,first,explicit;
+    private float volume;
+    private Future<?> work;
+    private MediaPlayer voice;
+    private JSONObject prefs;
+    String caption="";
+    boolean active;
+    HibiRadio(Deck d){deck=d;}
+    private Player player(){return deck.player;}
+    private void emit(){
+        if(deck.ui!=null)try{deck.ui.event("hibiAir",new JSONObject().put("active",active).put("caption",caption));}catch(Exception ignored){}
+    }
+    void configure(JSONObject settings){
+        if(!active)return;
+        try{for(String key:new String[]{"speaker","mood","breaks"})if(settings.has(key))prefs.put(key,settings.get(key));}
+        catch(Exception ignored){}
+        if(!prefs.optBoolean("breaks",true))deck.main.removeCallbacks(middle);
+    }
+    void begin(JSONObject args,JSONObject pick,boolean request)throws Exception{
+        stop();
+        prefs=args;first=true;explicit=request;played=0;
+        turn=deck.getSharedPreferences("hibi",0).getInt("radioTurn",0);
+        JSONArray cues=args.optJSONArray("cues");
+        if(cues!=null)for(int i=0;i<cues.length();i++){
+            JSONObject cue=cues.optJSONObject(i);
+            if(cue!=null)context.put(cue.optString("id"),cue);
+        }
+        if(!reserve(pick))throw new IllegalArgumentException("Pista no válida");
+        seen.add(args.optString("current"));
+        offer(args.optJSONArray("matches"));
+        offer(args.optJSONArray("songs"));
+        Player p=player();
+        int pos=p.getMediaItemCount()==0?0:p.getCurrentMediaItemIndex()+1;
+        MediaItem selected=deck.item(pick,false);
+        if(p.getShuffleModeEnabled())p.setShuffleModeEnabled(false);
+        if(p.getRepeatMode()!=Player.REPEAT_MODE_OFF)p.setRepeatMode(Player.REPEAT_MODE_OFF);
+        p.addMediaItem(pos,selected);
+        p.seekToDefaultPosition(pos);
+        deck.play();
+        active=true;p.addListener(this);
+        enter();
+    }
+    private boolean reserve(JSONObject t){
+        if(t==null||!"song".equals(t.optString("kind")))return false;
+        String id=t.optString("id");
+        if(!id.startsWith("content://")&&!Catalog.supported(id))return false;
+        String key=HibiWords.clean(t.optString("title"))+"|"+HibiWords.clean(t.optString("artist"));
+        if(seen.contains(id)||(!key.equals("|")&&keys.contains(key)))return false;
+        seen.add(id);keys.add(key);return true;
+    }
+    private void offer(JSONArray songs){
+        if(songs==null)return;
+        for(int i=0;i<songs.length()&&pool.size()<50;i++){
+            JSONObject t=songs.optJSONObject(i);if(reserve(t))pool.add(t);
+        }
+    }
+    private void fill(){
+        if(!active)return;
+        Player p=player();
+        int next=p.getCurrentMediaItemIndex()+1;
+        int end=next;
+        while(own(end))end++;
+        List<MediaItem> batch=new ArrayList<>();
+        while(!pool.isEmpty()&&end-next+batch.size()<4){
+            JSONObject song=pool.remove();
+            try{
+                MediaItem item=deck.item(song,false);
+                batch.add(item);inserted.add(item);
+            }catch(Exception ignored){}
+        }
+        if(!batch.isEmpty())p.addMediaItems(end,batch);
+        if(!pool.isEmpty()||fetching||end-next+batch.size()>2||!prefs.optBoolean("online")||
+            !"yt".equals(prefs.optString("provider","yt")))return;
+        String id=deck.current();
+        if(!id.startsWith("https://"))return;
+        String video=Uri.parse(id).getQueryParameter("v");
+        if(video==null||!video.matches("[a-zA-Z0-9_-]{11}")||seen.size()>180)return;
+        fetching=true;int stamp=block;
+        discovery.execute(()->{
+            JSONArray results=new JSONArray();
+            try{results=MusicFeed.radio(video);}catch(Exception|LinkageError ignored){}
+            JSONArray out=results;
+            deck.main.post(()->{
+                if(stamp!=block||!active)return;
+                offer(out);
+                if(!pool.isEmpty())fill();
+                fetching=false;
+            });
+        });
+    }
+    // Only the copies queued by this radio instance are removed when it is switched off.
+    void stop(){
+        block++;fetching=false;
+        cut();
+        if(active){
+            active=false;Player p=player();p.removeListener(this);
+            for(int i=p.getMediaItemCount()-1;i>p.getCurrentMediaItemIndex();i--){
+                if(own(i))p.removeMediaItem(i);
+            }
+        }
+        prefs=null;pool.clear();context.clear();seen.clear();keys.clear();inserted.clear();waiting=false;emit();
+    }
+    private boolean own(int i){
+        return i>=0&&i<player().getMediaItemCount()&&inserted.contains(player().getMediaItemAt(i));
+    }
+    private final Set<MediaItem> inserted=Collections.newSetFromMap(new IdentityHashMap<>());
+    void release(){stop();engine.shutdownNow();discovery.shutdownNow();}
+    private void enter(){
+        if(!active)return;
+        cut();played++;interlude=false;
+        fill();
+        if(player().isPlaying())intro();
+        else waiting=true;
+        emit();
+    }
+    private boolean waiting;
+    @Override public void onMediaItemTransition(MediaItem item,int reason){
+        if(!active)return;
+        if(item==null||reason==Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED){stop();return;}
+        if(!own(player().getCurrentMediaItemIndex())){stop();return;}
+        enter();
+    }
+    @Override public void onPositionDiscontinuity(Player.PositionInfo from,Player.PositionInfo to,int reason){
+        if(reason==Player.DISCONTINUITY_REASON_SEEK&&from.mediaItemIndex==to.mediaItemIndex){cut();waiting=false;}
+    }
+    @Override public void onIsPlayingChanged(boolean on){
+        if(!active)return;
+        if(!on){cut();if(player().getPlaybackState()==Player.STATE_ENDED)stop();}
+        else if(waiting)intro();
+        else scheduleMiddle();
+    }
+    private void intro(){
+        waiting=false;
+        if(!active||!player().isPlaying()||deck.videoOpen())return;
+        try{
+            JSONObject song=deck.at(player().getCurrentMediaItemIndex());
+            JSONObject cue=context.getOrDefault(deck.current(),new JSONObject());
+            String by=song.optString("artist"),title=Titles.compact(song.optString("title"),by);
+            String mood=prefs.optString("mood","natural");
+            HibiVoice line=first?HibiVoice.introduce(prefs.optString("name"),mood,explicit?"request":cue.optString("reason",prefs.optString("reason")),Calendar.getInstance().get(Calendar.HOUR_OF_DAY),turn,title,by,cue.optString("previous"),!explicit):
+                HibiVoice.onAir(title,by,mood,turn,false);
+            first=false;
+            talk(line,false);scheduleMiddle();
+        }catch(Exception ignored){}
+    }
+    private void scheduleMiddle(){
+        deck.main.removeCallbacks(middle);
+        if(!active||played%3!=2||interlude||!prefs.optBoolean("breaks",true)||!player().isPlaying())return;
+        long length=player().getDuration();
+        if(length<105000)return;
+        long left=length/2-player().getCurrentPosition();
+        if(left>3000)deck.main.postDelayed(middle,(long)(left/Math.max(.3f,player().getPlaybackParameters().speed)));
+    }
+    private final Runnable middle=this::halfway;
+    private void halfway(){
+        if(!active||interlude||!player().isPlaying()||video()||voice!=null)return;
+        long position=player().getCurrentPosition(),length=player().getDuration();
+        if(position<35000||length-position<32000)return;
+        interlude=true;
+        try{
+            JSONObject song=deck.at(player().getCurrentMediaItemIndex());
+            talk(HibiVoice.onAir(song.optString("title"),song.optString("artist"),prefs.optString("mood"),turn,true),true);
+        }catch(Exception ignored){}
+    }
+    private boolean video(){return deck.videoOpen();}
+    private void cut(){
+        deck.main.removeCallbacks(middle);silence();
+    }
+    void silence(){
+        generation++;
+        if(work!=null){work.cancel(true);work=null;}
+        if(voice!=null){voice.release();voice=null;}
+        if(ducked){player().setVolume(volume);ducked=false;}
+        if(!caption.isEmpty()){caption="";emit();}
+    }
+    private boolean canSpeak(int ticket,boolean midway){
+        return ticket==generation&&active&&player().isPlaying()&&!deck.videoOpen()&&
+            (midway?player().getDuration()-player().getCurrentPosition()>22000:player().getCurrentPosition()<13500);
+    }
+    private void talk(HibiVoice line,boolean midway){
+        silence();
+        int ticket=generation;
+        turn=(turn+1)%120;deck.getSharedPreferences("hibi",0).edit().putInt("radioTurn",turn).apply();
+        String speaker=prefs.optString("speaker","pulso");
+        work=engine.submit(()->{
+            try{
+                File file=Dora.synthesize(deck,line,speaker);
+                deck.main.post(()->{
+                    if(!canSpeak(ticket,midway))return;
+                    try{
+                        MediaPlayer out=new MediaPlayer();voice=out;
+                        out.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                        out.setDataSource(file.getAbsolutePath());
+                        out.setOnErrorListener((v,w,e)->{if(ticket==generation)silence();return true;});
+                        out.setOnCompletionListener(v->{if(ticket==generation)silence();});
+                        out.setOnPreparedListener(v->{
+                            if(ticket!=generation)return;
+                            if(!canSpeak(ticket,midway)){silence();return;}
+                            try{
+                                int duration=v.getDuration();
+                                volume=player().getVolume();ducked=true;
+                                v.setVolume(volume,volume);
+                                ramp(ticket,1,.19f,0,220);
+                                deck.main.postDelayed(()->{
+                                    if(ticket!=generation)return;
+                                    if(!canSpeak(ticket,midway)){silence();return;}
+                                    try{v.start();caption=line.caption;emit();}
+                                    catch(RuntimeException failed){silence();}
+                                },175);
+                                ramp(ticket,.19f,1,Math.max(300,duration-220),380);
+                                deck.main.postDelayed(()->{if(ticket==generation)silence();},duration+1800);
+                            }catch(RuntimeException err){silence();}
+                        });
+                        out.prepareAsync();
+                    }catch(Exception err){silence();}
+                });
+            }catch(Exception|LinkageError e){android.util.Log.w("Hibi","Se omitió la locución",e);}
+        });
+    }
+    private void ramp(int ticket,float a,float b,int delay,int duration){
+        for(int i=1;i<=12;i++){
+            float value=a+(b-a)*(float)(.5-.5*Math.cos(Math.PI*i/12));
+            deck.main.postDelayed(()->{if(generation==ticket&&ducked)player().setVolume(volume*value);},delay+i*duration/12);
+        }
+    }
+}

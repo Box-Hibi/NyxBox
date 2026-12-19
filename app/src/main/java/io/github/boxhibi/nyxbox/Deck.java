@@ -29,6 +29,8 @@ import org.json.*;
 
 /** MediaSession owns playback. Leaving the Activity never destroys the queue. */
 public final class Deck extends MediaSessionService implements Player.Listener {
+    final HibiRadio radio=new HibiRadio(this);
+    boolean videoOpen(){return !visualId.isEmpty();}
     final Handler main=new Handler(Looper.getMainLooper());
     final ExecutorService downloads=Executors.newSingleThreadExecutor();
     final Set<String> coversInFlight=ConcurrentHashMap.newKeySet();
@@ -321,6 +323,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         set(list,idx,pos,play,false);
     }
     void set(JSONArray list,int idx,long pos,boolean play,boolean visual) throws Exception {
+        if(radio.active)radio.stop();
         List<MediaItem> tracks=new ArrayList<>();
         int adjusted=idx;
         for(int i=0;i<list.length();i++){
@@ -384,7 +387,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         return o;
     }
     JSONObject state(int seen) throws Exception {
-        JSONObject o=new JSONObject().put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
+        JSONObject o=new JSONObject().put("onAir",radio.active).put("hibiCaption",radio.caption).put("bubble",bubble.enabled()).put("rev",rev).put("idx",player.getCurrentMediaItemIndex())
             .put("ms",player.getCurrentPosition()).put("dur",Math.max(0,player.getDuration()))
             .put("playing",player.isPlaying()).put("waiting",recovering || player.getPlaybackState()==Player.STATE_BUFFERING)
             .put("play",player.getPlayWhenReady() && player.getPlaybackState()!=Player.STATE_ENDED)
@@ -463,6 +466,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
     void notifyUi(String msg){if(ui!=null)ui.event("toast",msg);}
     float aspect=16f/9;
     void toggleVideo(boolean yes){
+        if(yes)radio.silence();
         if(yes){watch(current());return;}
         main.removeCallbacks(syncScreen);
         visualTrack=visualId="";videoReady=false;
@@ -505,7 +509,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
             case "enqueue" -> player.addMediaItem(arg.optBoolean("next") && n>0?i+1:n,item(arg.getJSONObject("song"),false));
             case "remove" -> {if(j>=0 && j<n)player.removeMediaItem(j);}
             case "move" -> {int k=arg.getInt("to");if(j>=0 && j<n && k>=0 && k<n)player.moveMediaItem(j,k);}
-            case "clear" -> {if(n>0){player.removeMediaItems(i+1,n);player.removeMediaItems(0,i);}}
+            case "clear" -> {if(radio.active){radio.stop();n=player.getMediaItemCount();}if(n>0){player.removeMediaItems(i+1,n);player.removeMediaItems(0,i);}}
             case "shuffle" -> player.setShuffleModeEnabled(!player.getShuffleModeEnabled());
             case "repeat" -> player.setRepeatMode((player.getRepeatMode()+1)%3);
             case "video" -> toggleVideo(visualId.isEmpty());
@@ -590,7 +594,7 @@ public final class Deck extends MediaSessionService implements Player.Listener {
         eq=null;bass=null;surround=null;
     }
     @Override public void onDestroy(){
-        cancelRecovery();warmGeneration++;
+        radio.release();cancelRecovery();warmGeneration++;
         CacheWriter task=writer;if(task!=null)task.cancel();prefetch.shutdownNow();
         main.removeCallbacksAndMessages(null);downloads.shutdownNow();save(true);
         presence.shutdown();bubble.close();verses.stop();art.stop();screen.release();releaseFx();player.removeListener(this);session.release();player.release();super.onDestroy();

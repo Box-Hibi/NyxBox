@@ -1025,6 +1025,7 @@ function restore(doc){
   for(const [key,options] of Object.values(hibiControls))if(Object.prototype.hasOwnProperty.call(options,r.data[key]))db[key]=r.data[key];
   if(['left','center'].includes(r.data.letterAlign))db.letterAlign=r.data.letterAlign;
   if(['float','sweep','steady'].includes(r.data.letterMotion))db.letterMotion=r.data.letterMotion;
+  if(typeof r.data.hibiBreaks==='boolean')db.hibiBreaks=r.data.hibiBreaks;
   if(typeof r.data.softLines==='boolean')db.softLines=r.data.softLines;
   if(Number.isInteger(r.data.letterSize)&&r.data.letterSize>=20&&r.data.letterSize<=56)db.letterSize=r.data.letterSize;
   if(Object.prototype.hasOwnProperty.call(skins,r.data.style))db.style=r.data.style;
@@ -1477,7 +1478,7 @@ const commands={
  pickLrc(){send('pick',{type:2,id:current().id})},
  reloadLyrics(){delete db.lyrics[current().id];lyricBusy='';lyrics()},
  restore(){send('pick',{type:3})},
- export(){const {likes,lists,lyrics,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,hibiMood,hibiSpeaker,hibiLook,hibiComment}=db;send('export',{data:JSON.stringify({format:'nyxbox-1',data:{likes,lists,lyrics,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,hibiMood,hibiSpeaker,hibiLook,hibiComment}})})},
+ export(){const {likes,lists,lyrics,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,hibiMood,hibiSpeaker,hibiLook,hibiComment,hibiBreaks}=db;send('export',{data:JSON.stringify({format:'nyxbox-1',data:{likes,lists,lyrics,theme,colorMode,style,dynamic,motion,blur,src,avatar,radius,dock,tempo,face,backdrop,shape,lineStyle,homeStyle,letterSize,letterAlign,letterMotion,softLines,hibiMood,hibiSpeaker,hibiLook,hibiComment,hibiBreaks}})})},
  clearHistory(){searchCache.clear();db.history=[];db.searches=[];save();close();draw();toast('Historial borrado')},
  rename:()=>askName('rename','Nombre de perfil',db.name),newList(){createPlaylist()},fromBatch(){createPlaylist(batch)},
  attach:i=>addTo(+i,batch),
@@ -1681,6 +1682,7 @@ function receive(name,v){
   if(t && state.playing && db.history[0]?.id!==t.id){db.history=uniq([t,...db.history]).slice(0,100);save()}
   if(!t && dialog==='queue')close();
   document.body.classList.toggle('isPlaying',!!state.playing);
+  if('onAir' in v&&(air!==v.onAir||airCaption!==(v.hibiCaption||'')||air&&old.playing!==v.playing))setAir({active:v.onAir,caption:v.hibiCaption});
   if(changed||v.queue||old.idx!==v.idx||['play','playing','repeat','shuffle','waiting','video','format','error'].some(k=>old[k]!==state[k])){
    drawMini();
    if(!player.hidden&&!folding&&t){

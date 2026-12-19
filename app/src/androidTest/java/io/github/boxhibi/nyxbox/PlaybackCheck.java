@@ -307,10 +307,35 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             until(()->!deck.player.getPlayWhenReady(),"MediaSession no recibió pausa");
             ui(()->{external.seekTo(700);external.play();return null;});
             until(()->deck.player.isPlaying(),"MediaSession no reanudó");
-            ui(()->{external.release();deck.player.pause();deck.player.clearMediaItems();deck.save(true);return null;});
+            var artistPool=new JSONArray().put(new JSONObject(bad.toString()).put("artist","Anuel AA"))
+                .put(new JSONObject(local.toString()).put("artist","Bad Bunny - Topic"));
+            if(!Hibi.choices("bad bunny",true,"",artistPool).getJSONObject(0).getString("id").equals(SECOND)
+                    ||Hibi.choices("bad bunny",true,"",new JSONArray().put(artistPool.get(0))).length()!=0)
+                throw new AssertionError("Se sustituyó al artista solicitado");
+            // Prime just the WAV cache so the test measures the real player and volume, not emulator speed.
+            Dora.synthesize(app,HibiVoice.introduce("","natural","request",10,0,"Prueba","","",false),"pulso");
+            Dora.synthesize(app,HibiVoice.onAir("Segunda","","natural",1,false),"pulso");
+            ui(()->{
+                app.getSharedPreferences("hibi",0).edit().putInt("radioTurn",0).apply();
+                deck.player.pause();deck.player.clearMediaItems();
+                deck.player.setVolume(.71f);
+                Catalog.streams.put(key,new Catalog.Options(Arrays.asList(wav)));
+                deck.radio.begin(new JSONObject().put("speaker","pulso").put("songs",tracks).put("online",false),bad,true);
+                return null;
+            });
+            until(()->deck.radio.active&&deck.player.isPlaying()&&!deck.radio.caption.isEmpty()&&deck.player.getVolume()<.45f,"Sin mezcla de voz");
+            ui(()->{external.pause();return null;});
+            until(()->deck.radio.caption.isEmpty()&&Math.abs(deck.player.getVolume()-.71f)<.01,"No recuperó el volumen");
+            ui(()->{deck.player.seekTo(11000);deck.player.play();return null;});
+            until(()->deck.radio.active&&deck.current().equals(SECOND)&&deck.player.isPlaying()&&!deck.radio.caption.isEmpty(),"Sin presentación al avanzar");
+            ui(()->{
+                deck.radio.stop();
+                if(Math.abs(deck.player.getVolume()-.71f)>.01f||!deck.player.isPlaying())throw new AssertionError("Final de radio");
+                external.release();deck.player.pause();deck.player.clearMediaItems();deck.save(true);return null;
+            });
             if(!app.getSharedPreferences("session",0).edit().putString("queue","[]").commit())
                 throw new AssertionError("Fallo al limpiar la cola de prueba");
-            report.putString("stream","OK: MediaSession, Kokoro Pulso + Dora + Alex,"+lists+" feed, offline download, truncation, migration, reorder, recovery, position, pause and skip"+
+            report.putString("stream","OK: MediaSession, radio mix + advance, Kokoro Pulso + Dora + Alex,"+lists+" feed, offline download, truncation, migration, reorder, recovery, position, pause and skip"+
                 (report.containsKey("chart")?", chart":"")+(report.containsKey("video")?", video + audio, PCM, cover + tint, title, lyrics widget":""));result=Activity.RESULT_OK;
         }catch(Throwable failure){report.putString("stream",android.util.Log.getStackTraceString(failure));}
         finally{if(attached)app.unbindService(this);finish(result,report);}

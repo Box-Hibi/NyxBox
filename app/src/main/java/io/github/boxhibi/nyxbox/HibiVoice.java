@@ -58,6 +58,10 @@ final class HibiVoice {
     private static final Part NONE=p("",""), STOP=p(".",".");
     private static String known(String word){
         return switch(word.toLowerCase(Locale.ROOT)){
+            case "anuel","anuel aa"->"anwˈel dˈoβle ˈa";
+            case "ozuna"->"osˈuna";
+            case "arcangel","arcángel"->"aɾkˈanxel";
+            case "myke towers"->"mˈaik tˈaweɾs";
             case "bad bunny"->"bˈad bˈani";
             case "danny ocean"->"dˈani ˈouʃan";
             case "karol g"->"kˈaɾol xˈe";
@@ -185,6 +189,38 @@ final class HibiVoice {
         Part result=hello.then(cue);
         float pace="soft".equals(mood)?.94f:"up".equals(mood)?1.065f:.995f;
         return new HibiVoice(result.phones,result.text,pace+(turn%3-1)*.012f);
+    }
+    static HibiVoice onAir(String raw,String artist,String mood,int turn,boolean middle){
+        Part by=credit(artist),song=credit(raw);
+        Part intro;
+        if(middle){
+            intro=switch(turn%4){
+                case 0->p("Sigues con Hibi. Te dejo disfrutar esta parte.","sˈiɣes kon ˈibi. te ðˈexo ðisfɾutˈaɾ ˈesta pˈaɾte.");
+                case 1->p("Si te gusta esta, guárdala en favoritas.","si te ɣˈusta ˈesta, ɡwˈaɾðala en faβoɾˈitas.");
+                case 2->p("¿Qué te parece esta? Te escucho cuando quieras.","kˈe te paɾˈese ˈesta? te eskˈutʃo kwˈando kjˈeɾas.");
+                default->by.present()?p("Esto es ","ˈesto es ").then(by).then(p(", y tú estás con Hibi.",", i tˈu estˈas kon ˈibi.")):
+                    p("Soy Hibi. Gracias por estar aquí.","sˈoi ˈibi. ɡɾˈasjas poɾ estˈaɾ akˈi.");
+            };
+        }else if(!song.present()&&!by.present()){
+            int i=new int[]{1,3,4,7,10,11}[turn%6];
+            intro=p(LINES[i][0],LINES[i][1]);
+        }else{
+            Part selection=song.present()?song:by;
+            intro=switch(turn%6){
+                case 0->p("Ahora suena ","aˈoɾa swˈena ").then(selection);
+                case 1->by.present()?p("Seguimos con ","seɣˈimos kon ").then(by):
+                    p("Vamos con ","bˈamos kon ").then(song);
+                case 2->p("A ver qué te parece ","a βˈeɾ kˈe te paɾˈese ").then(selection);
+                case 3->p("Aquí, en tu radio. ","akˈi, en tu rˈaðjo. ").then(selection);
+                case 4->p("Escucha cómo empieza ","eskˈutʃa kˈomo empjˈesa ").then(selection);
+                default->p("Va ","bˈa ").then(selection);
+            };
+            if(turn%3==0&&song.present()&&by.present()&&!song.text.equalsIgnoreCase(by.text))
+                intro=intro.then(p(", de ",", de ")).then(by);
+            intro=intro.then(STOP);
+        }
+        float rate="up".equals(mood)?1.072f:"soft".equals(mood)?.944f:1.014f;
+        return new HibiVoice(intro.phones,intro.text,rate+((turn%5)-2)*.012f);
     }
     static String namePhones(String raw){
         String s=raw.toLowerCase(Locale.ROOT);

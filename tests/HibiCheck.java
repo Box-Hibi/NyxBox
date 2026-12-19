@@ -17,6 +17,19 @@ public final class HibiCheck {
         assert HibiWords.score("metal","Metallica","Otro")==0;
         assert HibiWords.score("la luna","La luna (en vivo)","Ejemplo")>0;
         assert HibiWords.score("luna","Sol","Grupo")==0;
+        for(String phrase:new String[]{"Bad Bunny","Pon Bad Bunny","Ponme a Bad Bunny","Pon algo de Bad Bunny","Recomiéndame una canción de Bad Bunny","Hibi, una de Bad Bunny","Pon música de Bad Bunny","Quiero escuchar a Bad Bunny"}){
+            assert HibiWords.literal(phrase).equals("bad bunny"):phrase+" -> "+HibiWords.literal(phrase);
+            assert HibiWords.shortcut(phrase).isEmpty();
+        }
+        assert !HibiWords.artistIs("bad bunny","Anuel AA");
+        assert HibiWords.artistIs("bad bunny","Bad Bunny - Topic");
+        assert HibiWords.artistIs("bad bunny","Feid, Bad Bunny");
+        assert HibiWords.artistRequest("Pon algo de Bad Bunny");
+        assert HibiWords.literal("Siguiente canción").isEmpty();
+        for(int i=0;i<20;i++){
+            var intro=HibiVoice.onAir("Me Rehúso","Danny Ocean","natural",i,i%3==0);
+            assert intro.ipa.length()>3&&intro.ipa.length()<200;
+        }
         assert HibiVoice.namePhones("Joshua").equals("ʝˈoʃua");
         assert HibiVoice.namePhones("Ángel").equals("ˈanxel");
         assert HibiVoice.namePhones("abc123").isEmpty();

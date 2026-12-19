@@ -292,7 +292,11 @@ const assert = require('node:assert/strict');
     await call('foreground',false);
     assert.ok(await value(()=>document.body.classList.contains('suspended')));
     await call('foreground',true);
+    const beforeOpen=await value(()=>commandsSent.filter(([k])=>k==='hibi').length);
     await value(()=>commands.dj());
+    assert.equal(await value(()=>commandsSent.filter(([k])=>k==='hibi').length),beforeOpen);
+    assert.equal(await page.locator('.djAvatar .sleeve.pulse .earTip').count(),1);
+    await click('djMix');
     assert.equal(await value(()=>dialog),'dj');
     assert.ok(await value(()=>commandsSent.filter(([k])=>k==='hibi').at(-1)[1].songs.length>0));
     await call('hibiStatus','Selección local');
@@ -305,12 +309,22 @@ const assert = require('node:assert/strict');
     assert.ok(await value(()=>commandsSent.filter(([k])=>k==='hibi').at(-1)[1].preview));
     await click('djComment','off');
     assert.equal(await page.locator('[data-do=djComment][data-a=off]').getAttribute('aria-pressed'),'true');
-    const silentCount=await value(()=>commandsSent.length);
-    await call('hibiSegue',sample[0].id);
-    assert.equal(await value(()=>commandsSent.length),silentCount);
     await click('djComment','radio');
-    await call('hibiSegue',sample[0].id);
-    assert.equal((await last())[0],'hibiSegue');
+    await call('hibiAir',{active:true,caption:'Va la siguiente'});
+    assert.equal(await page.locator('#djStatus').innerText(),'Va la siguiente');
+    assert.equal(await page.locator('.hasDj .djAvatar .ears').count(),1);
+    await click('djBreaks');
+    assert.equal((await last())[1].breaks,false);
+    await click('djBreaks');
+    await call('hibiAir',{active:false});
+    assert.equal(await value(()=>{
+      const saved=db.history,likes=db.likes,tr=library;
+      try{
+        const now=current(),a={...now,id:'content://t1',artist:'Anuel AA',title:'Uno'},b={...now,id:'content://t2',title:'Dos',artist:'Bad Bunny'};
+        db.history=[a];db.likes=[a];library=[a,b];
+        return Array.from({length:20},()=>ranking()[0].id).every(id=>id!==a.id&&id!==now.id)
+      }finally{db.history=saved;db.likes=likes;library=tr}
+    }),true);
     await click('djSpeaker','dora');
     await click('djPreview');
     assert.ok(await value(()=>commandsSent.filter(([k])=>k==='hibi').at(-1)[1].preview));

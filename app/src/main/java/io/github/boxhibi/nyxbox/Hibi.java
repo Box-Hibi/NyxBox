@@ -58,20 +58,22 @@ final class Hibi {
         if(voice!=null){voice.release();voice=null;}
         restoreVolume();
     }
-    void stop(){stopRadio();finish();engine.shutdownNow();}
+    void stop(){finish();engine.shutdownNow();}
+    void stopRadio(){if(host.deck!=null)host.deck.radio.stop();}
     void status(String value){host.event("hibiStatus",value);}
     private boolean valid(int ticket){return ticket==generation&&host.deck!=null&&!host.isDestroyed();}
     private void done(String message){finish();status(message);}
     void request(JSONObject args){
         finish();
         if(host.deck==null||!host.visible)return;
+        host.deck.radio.silence();
         int ticket=generation;
         String query=args.optString("query").trim();
         if(query.length()>240){status("Prueba una petición más corta.");return;}
         if(HibiWords.negative(query)){status("De acuerdo, dejo la música como está.");return;}
         watched=host.deck.player;watched.addListener(interrupt);
         if(query.isEmpty()){recommend(args,ticket);return;}
-        String known=HibiWords.shortcut(query),title=HibiWords.track(query);
+        String known=HibiWords.shortcut(query),title=HibiWords.literal(query);
         if(!known.isEmpty()){command(known,null,args,ticket);return;}
         if(!title.isEmpty()){find(args,title,ticket);return;}
         status("Interpretando tu petición…");
@@ -90,7 +92,10 @@ final class Hibi {
         try{
             Deck d=host.deck;
             switch(name){
-                case "recommend_song" -> {recommend(args,ticket);return;}
+                case "recommend_song" -> {
+                    if(!"recommend_song".equals(HibiWords.shortcut(args.optString("query")))){done("Dime el título o el artista.");return;}
+                    recommend(args,ticket);return;
+                }
                 case "play_song" -> {find(args,input.getString("query"),ticket);return;}
                 case "pause_music" -> d.player.pause();
                 case "resume_music" -> d.play();
@@ -119,6 +124,28 @@ final class Hibi {
         }
         return result;
     }
+    static JSONArray choices(String query,boolean artistsOnly,String current,JSONArray... groups){
+        Map<String,JSONObject> byId=new LinkedHashMap<>();
+        Map<String,Integer> weights=new HashMap<>();
+        for(JSONArray group:groups)if(group!=null)for(int i=0;i<group.length();i++){
+            JSONObject t=group.optJSONObject(i);
+            if(t==null||!"song".equals(t.optString("kind")))continue;
+            String artist=t.optString("artist"),id=t.optString("id");
+            if(!Catalog.supported(id)&&!id.startsWith("content://"))continue;
+            boolean byArtist=HibiWords.artistIs(query,artist);
+            if(artistsOnly&&!byArtist)continue;
+            int score=HibiWords.score(query,t.optString("title"),artist);
+            if(score==0)continue;
+            if(byArtist&&id.equals(current))score-=5;
+            byId.putIfAbsent(id,t);
+            weights.put(id,score);
+        }
+        ArrayList<String> ids=new ArrayList<>(byId.keySet());
+        ids.sort((a,b)->Integer.compare(weights.get(b),weights.get(a)));
+        JSONArray out=new JSONArray();
+        for(String id:ids)out.put(byId.get(id));
+        return out;
+    }
     private void find(JSONObject args,String needle,int ticket){
         String query=HibiWords.clean(needle);
         if(query.isEmpty()||query.length()>160){done("Dime el nombre de la canción.");return;}
@@ -128,11 +155,25 @@ final class Hibi {
         status("Buscando «"+query+"»…");
         search=host.io.submit(()->{
             try{
-                JSONObject found=match(d.vault.library(),query,false);
-                if(found==null)found=match(args.optJSONArray("songs"),query,false);
-                if(found==null&&catalog&&!Thread.currentThread().isInterrupted())
-                    found=match(Catalog.search(query,src,"song"),query,true);
-                JSONObject track=found;
+                JSONArray ranked=args.optJSONArray("songs");
+                boolean onlyArtist=HibiWords.artistRequest(args.optString("query"));
+                String previous=args.optString("current");
+                JSONArray local=d.vault.library();
+                JSONArray result=choices(query,onlyArtist,previous,ranked,local);
+                if(catalog&&!Thread.currentThread().isInterrupted()&&(result.length()==0||
+                    result.length()<3&&HibiWords.artistIs(query,result.getJSONObject(0).optString("artist")))){
+                    try{result=choices(query,onlyArtist,previous,ranked,local,Catalog.search(query,src,"song"));}
+                    catch(Exception ignored){}
+                }
+                JSONObject track=result.optJSONObject(0);
+                if(track!=null&&HibiWords.artistIs(query,track.optString("artist"))){
+                    JSONArray more=new JSONArray();
+                    for(int i=1;i<result.length()&&more.length()<3;i++){
+                        JSONObject candidate=result.getJSONObject(i);
+                        if(HibiWords.artistIs(query,candidate.optString("artist")))more.put(candidate);
+                    }
+                    args.put("matches",more);
+                }
                 host.main.post(()->{
                     if(!valid(ticket))return;
                     if(track==null){done(catalog?"No encontré esa canción. Prueba con el título y el artista.":"No la encontré en tu música disponible.");return;}
@@ -166,33 +207,8 @@ final class Hibi {
             return true;
         }catch(Exception e){status("No pude abrir esa canción.");return false;}
     }
-    private enum Cue { PICK, REQUEST, PREVIEW, SEGUE }
-    private Player radio;
-    private int advances;
+    private enum Cue { PICK, REQUEST, PREVIEW }
     private long lastWelcome;
-    private final Player.Listener station=new Player.Listener(){
-        @Override public void onMediaItemTransition(MediaItem item,int reason){
-            if(item==null||reason==Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED){stopRadio();return;}
-            if(reason!=Player.MEDIA_ITEM_TRANSITION_REASON_AUTO||!host.visible||radio==null||
-               !radio.getPlayWhenReady()||++advances<3)return;
-            advances=0;
-            if(watched==null&&!lowered)host.event("hibiSegue",item.mediaId);
-        }
-    };
-    void stopRadio(){
-        if(radio!=null)radio.removeListener(station);
-        radio=null;advances=0;
-    }
-    void segue(JSONObject args){
-        if(radio==null||host.deck==null||radio!=host.deck.player||!host.visible||watched!=null||
-            lowered||!radio.getPlayWhenReady()||radio.getCurrentPosition()>3000||
-            !"radio".equals(args.optString("comment"))||!host.deck.current().equals(args.optString("id")))return;
-        try{
-            JSONObject song=host.deck.at(radio.getCurrentMediaItemIndex());
-            watched=radio;watched.addListener(interrupt);
-            announce(args,song,generation,Cue.SEGUE);
-        }catch(Exception ignored){finish();}
-    }
     private void recommend(JSONObject args,int ticket){
         boolean preview=args.optBoolean("preview");
         JSONArray tracks=args.optJSONArray("songs");
@@ -201,9 +217,15 @@ final class Hibi {
         announce(args,song,ticket,preview?Cue.PREVIEW:Cue.PICK);
     }
     private void announce(JSONObject args,JSONObject song,int ticket,Cue cue){
-        boolean preview=cue==Cue.PREVIEW,segue=cue==Cue.SEGUE,request=cue==Cue.REQUEST;
+        boolean preview=cue==Cue.PREVIEW,request=cue==Cue.REQUEST;
         String mode=args.optString("comment","ask"),speaker=args.optString("speaker","dora");
-        if(!preview&&!segue&&("off".equals(mode)||request&&!"radio".equals(mode))){
+        if(!preview&&"radio".equals(mode)){
+            finish();
+            try{host.deck.radio.begin(args,song,request);status(song.optString("title")+" · "+song.optString("artist"));}
+            catch(Exception e){stopRadio();status("No pude iniciar la radio.");}
+            return;
+        }
+        if(!preview&&("off".equals(mode)||request)){
             stopRadio();playTrack(song);return;
         }
         var prefs=host.getSharedPreferences("hibi",0);
@@ -219,28 +241,24 @@ final class Hibi {
         HibiVoice line=song==null?HibiVoice.line(name,mood,"",hour,turn):
             HibiVoice.introduce(name,mood,request?"request":args.optString("reason"),hour,turn,
                 title,artist,args.optString("previous"),welcome);
-        if(!segue)status(preview?"Preparando la muestra…":request?"Encontré "+title:"Preparando tu música…");
+        status(preview?"Preparando la muestra…":request?"Encontré "+title:"Preparando tu música…");
         Runnable play=()->{
             if(!valid(ticket))return;
-            if(segue){finish();return;}
             if(preview){done("Así suena este estilo.");return;}
             stopRadio();
-            if(playTrack(song)&&"radio".equals(mode)){
-                radio=host.deck.player;
-                radio.addListener(station);
-            }
+            playTrack(song);
         };
         Runnable silent=()->{
             if(!valid(ticket))return;
             if(preview)done("Voz no disponible en este dispositivo.");
-            else{if(!segue)host.event("toast","Voz no disponible en este dispositivo");play.run();}
+            else{host.event("toast","Voz no disponible en este dispositivo");play.run();}
         };
         // Never hold a direct music request while a slow phone is rendering an introduction.
         host.main.postDelayed(()->{
             if(valid(ticket)&&!speaking){
                 if(preview)done("La voz tardó demasiado. Vuelve a intentarlo.");else play.run();
             }
-        },request?2700:segue?4000:preview?20000:10000);
+        },preview?20000:10000);
         engine.execute(()->{
             if(ticket!=generation)return;
             File generated=null;
@@ -257,11 +275,8 @@ final class Hibi {
                     voice.setOnErrorListener((p,a,b)->{silent.run();return true;});
                     voice.setOnPreparedListener(p->{
                         if(!valid(ticket))return;
-                        if(segue&&(!host.visible||radio==null||!radio.isPlaying()||radio.getCurrentPosition()>5000)){
-                            finish();return;
-                        }
                         try{
-                            if(!segue)status(line.caption);
+                            status(line.caption);
                             if(welcome&&!preview)lastWelcome=SystemClock.elapsedRealtime();
                             int duration=p.getDuration();
                             lowerVolume(.78f);

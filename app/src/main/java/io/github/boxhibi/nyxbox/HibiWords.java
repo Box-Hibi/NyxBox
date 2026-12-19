@@ -39,7 +39,7 @@ final class HibiWords {
     static String literal(String query){
         String q=clean(query).replaceFirst("^(?:(?:oye|dj|hibi|por favor) +)*","");
         if(q.isEmpty()||negative(q)||!shortcut(q).isEmpty())return "";
-        if(q.matches("^(adelanta|atrasa|salta|retrocede|avanza|ve a|mueve|ir a|busca el minuto) .*"))return "";
+        if(q.matches("^(sube el volumen|baja el volumen|adelanta|atrasa|salta|retrocede|avanza|ve a|mueve|ir a|busca el minuto) .*"))return "";
         String t=track(q);
         if(t.isEmpty())t=q;
         t=t.replaceFirst("^(?:recomiendame |quiero |dame )?(?:algo |una |temas |canciones |(?:una )?cancion |musica |lo (?:nuevo|mejor) )?(?:del (?:grupo|artista|cantante) |de |del |a )","")

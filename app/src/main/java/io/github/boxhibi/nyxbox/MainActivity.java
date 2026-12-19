@@ -234,7 +234,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
         monitor(watching);main.removeCallbacks(tick);tick.run();revealFrame();wasStopped=false;mic.resume();
     }
     @Override public void onStop(){
-        super.onStop();wasStopped=true;mic.cancel();hibi.stopRadio();hibi.finish();
+        super.onStop();wasStopped=true;mic.cancel();hibi.finish();
         if(curtain!=null)curtain.setVisibility(View.VISIBLE);
         if(deck!=null&&!isChangingConfigurations()){deck.backgroundVideo(true);deck.bubble.background(true);}
     }
@@ -280,10 +280,10 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                             }else deck.bubble.enable(a.optBoolean("on"));
                         }
                         case "verseData" -> deck.verses.accept(a);
-                        case "listenHibi" -> mic.listen(a.optBoolean("system"));
+                        case "listenHibi" -> {deck.radio.silence();hibi.finish();mic.listen(a.optBoolean("system"));}
                         case "hibi" -> {mic.cancel();hibi.request(a);}
                         case "leaveHibi" -> {mic.cancel();hibi.finish();}
-                        case "hibiSegue" -> hibi.segue(a);
+                        case "hibiSettings" -> deck.radio.configure(a);
                         case "stopHibiRadio" -> {mic.cancel();hibi.stopRadio();hibi.finish();}
                         case "cancelHibi" -> {mic.cancel();hibi.stopRadio();hibi.finish();event("hibiStatus","Sesión cancelada");}
                         case "jsonShare" -> community.share(a);
