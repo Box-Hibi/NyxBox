@@ -71,7 +71,8 @@ public final class MainActivity extends Activity implements ServiceConnection, D
     @Override public void onCreate(Bundle saved){
         super.onCreate(saved);community.callback(getIntent());
         frame=new FrameLayout(this);
-        frame.setBackgroundColor(Color.BLACK);
+        frame.setBackgroundColor(baseColor);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(baseColor));
         if(Build.VERSION.SDK_INT>=30){
             getWindow().setDecorFitsSystemWindows(false);
             getWindow().setStatusBarColor(Color.TRANSPARENT);
@@ -146,11 +147,101 @@ public final class MainActivity extends Activity implements ServiceConnection, D
             event("library",deck.vault.library());event("stats",deck.stats());event("ready",true);community.profile();
         }catch(Exception e){event("toast","No se pudo restaurar la sesión");}
     }
-    @Override public void onResume(){super.onResume();visible=true;if(web!=null)web.onResume();event("foreground",true);if(deck!=null){deck.backgroundVideo(false);deck.bubble.background(false);if(launchBubble){launchBubble=false;deck.bubble.enable(android.provider.Settings.canDrawOverlays(this));}}monitor(watching);main.removeCallbacks(tick);tick.run();}
-    @Override public void onStop(){super.onStop();if(deck!=null&&!isChangingConfigurations()){deck.backgroundVideo(true);deck.bubble.background(true);}}
-    @Override public void onPause(){visible=false;event("foreground",false);if(web!=null)web.onPause();monitor(watching);main.removeCallbacks(tick);super.onPause();}
+    // A bounded, in-memory frame covers the gap while WebView recreates its surface.
+    // It is never written to the library, gallery or saved instance state.
+    private android.widget.ImageView curtain;
+    private int resumeEpoch,baseColor=0xff100f19;
+    private boolean transitions=true,wasStopped;
+    private String capturedTrack="";
+    private int capturedWidth,capturedHeight;
+    private final Runnable clearCurtain=()->dropCurtain();
+    private void dropCurtain(){
+        ++resumeEpoch;main.removeCallbacks(clearCurtain);
+        if(curtain==null)return;
+        var view=curtain;curtain=null;
+        view.animate().cancel();view.setImageDrawable(null);frame.removeView(view);
+    }
+    private void surface(boolean light,boolean animate){
+        transitions=animate;
+        int color=light?0xfff6f6f4:0xff100f19;
+        if(color==baseColor)return;
+        baseColor=color;frame.setBackgroundColor(color);web.setBackgroundColor(color);
+        getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color));
+    }
+    private void retainFrame(){
+        dropCurtain();
+        if(!ready||web==null||isFinishing()||isChangingConfigurations()||web.getWidth()<1||web.getHeight()<1)return;
+        capturedTrack=deck==null?"":deck.current();
+        capturedWidth=web.getWidth();capturedHeight=web.getHeight();
+        curtain=new android.widget.ImageView(this);
+        curtain.setScaleType(android.widget.ImageView.ScaleType.FIT_XY);
+        curtain.setBackgroundColor(baseColor);
+        curtain.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS);
+        curtain.setVisibility(View.INVISIBLE);
+        // Skip form fields and video. The latter lives on a separate TextureView.
+        if(texture.getVisibility()!=View.VISIBLE&&!web.onCheckIsTextEditor()){
+            try{
+                float scale=Math.min(1f,720f/Math.max(capturedWidth,capturedHeight));
+                var bmp=android.graphics.Bitmap.createBitmap(Math.max(1,Math.round(scale*capturedWidth)),
+                    Math.max(1,Math.round(scale*capturedHeight)),android.graphics.Bitmap.Config.RGB_565);
+                var canvas=new android.graphics.Canvas(bmp);
+                canvas.drawColor(baseColor);canvas.scale(scale,scale);web.draw(canvas);
+                curtain.setImageBitmap(bmp);
+            }catch(RuntimeException|OutOfMemoryError ignored){curtain.setImageDrawable(null);}
+        }
+        frame.addView(curtain,new FrameLayout.LayoutParams(-1,-1));
+    }
+    private void revealFrame(){
+        if(curtain==null)return;
+        if(!wasStopped||web==null||!ready){dropCurtain();return;}
+        if(deck==null||!capturedTrack.equals(deck.current())||capturedWidth!=web.getWidth()||capturedHeight!=web.getHeight())
+            curtain.setImageDrawable(null);
+        int ticket=++resumeEpoch;
+        main.postDelayed(clearCurtain,900);
+        // Queue the barrier after the latest session update and wait for a composited frame.
+        web.evaluateJavascript("void 0",value->{
+            if(ticket!=resumeEpoch||!visible||curtain==null)return;
+            web.postVisualStateCallback(ticket,new WebView.VisualStateCallback(){
+                @Override public void onComplete(long requestId){
+                    if(requestId!=resumeEpoch||!visible||curtain==null)return;
+                    web.postOnAnimation(()->{
+                        if(ticket!=resumeEpoch||!visible||curtain==null)return;
+                        if(!transitions){dropCurtain();return;}
+                        curtain.animate().alpha(0f).setDuration(180)
+                            .withEndAction(()->{if(ticket==resumeEpoch)dropCurtain();}).start();
+                    });
+                }
+            });
+        });
+    }
+    @Override public void onTrimMemory(int level){
+        super.onTrimMemory(level);
+        if(curtain!=null && (level>=TRIM_MEMORY_BACKGROUND || level==TRIM_MEMORY_RUNNING_CRITICAL))
+            curtain.setImageDrawable(null);
+    }
+    @Override public void onResume(){
+        super.onResume();visible=true;
+        if(web!=null)web.onResume();
+        if(wasStopped)seen=-1;
+        event("foreground",true);
+        if(deck!=null){
+            deck.backgroundVideo(false);deck.bubble.background(false);
+            if(launchBubble){launchBubble=false;deck.bubble.enable(android.provider.Settings.canDrawOverlays(this));}
+        }
+        monitor(watching);main.removeCallbacks(tick);tick.run();revealFrame();wasStopped=false;
+    }
+    @Override public void onStop(){
+        super.onStop();wasStopped=true;
+        if(curtain!=null)curtain.setVisibility(View.VISIBLE);
+        if(deck!=null&&!isChangingConfigurations()){deck.backgroundVideo(true);deck.bubble.background(true);}
+    }
+    @Override public void onPause(){
+        visible=false;retainFrame();event("foreground",false);
+        if(web!=null)web.onPause();
+        monitor(watching);main.removeCallbacks(tick);super.onPause();
+    }
     @Override public void onDestroy(){
-        hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
+        dropCurtain();hibi.stop();ready=false;main.removeCallbacksAndMessages(null);
         if(deck!=null){deck.ui=null;deck.screen.clearVideoTextureView(texture);}
         if(bound)unbindService(this);
         io.shutdownNow();frame.removeAllViews();if(web!=null)web.destroy();super.onDestroy();
@@ -220,6 +311,7 @@ public final class MainActivity extends Activity implements ServiceConnection, D
                                 startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(url)));
                         }
                         case "output" -> startActivity(new Intent(android.provider.Settings.ACTION_SOUND_SETTINGS));
+                        case "surface" -> surface(a.optBoolean("light"),a.optBoolean("motion",true));
                         case "texture" -> {
                             halo=a.optBoolean("halo");
                             if(a.optInt("w")<1){texture.setVisibility(View.GONE);break;}

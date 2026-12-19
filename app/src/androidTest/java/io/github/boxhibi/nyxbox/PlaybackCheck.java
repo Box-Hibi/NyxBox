@@ -84,6 +84,15 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
                 throw new AssertionError("Descarga corrupta");
             JSONObject song=new JSONObject().put("id",id).put("title","Prueba").put("kind","song");
             deck.vault.saveDownload(song,tmp);
+            var cover=android.graphics.Bitmap.createBitmap(1200,1200,android.graphics.Bitmap.Config.ARGB_8888);
+            cover.eraseColor(0xff8f2c77);
+            try(var out=new java.io.FileOutputStream(tmp)){cover.compress(android.graphics.Bitmap.CompressFormat.JPEG,95,out);}
+            cover.recycle();
+            if(!deck.vault.storeCover(id,tmp)||!deck.vault.library().toString().contains("localCover"))
+                throw new AssertionError("No se guardó la portada");
+            var bounds=new android.graphics.BitmapFactory.Options();bounds.inJustDecodeBounds=true;
+            android.graphics.BitmapFactory.decodeFile(deck.vault.art(id).getAbsolutePath(),bounds);
+            if(bounds.outWidth!=1200)throw new AssertionError("Resolución de la portada");
             if(deck.vault.local(id)==null||!song.getBoolean("downloaded")||!deck.vault.prefs.contains(id))
                 throw new AssertionError("Falta en Descargas");
             ui(()->{deck.set(new JSONArray().put(song),0,0,true);return null;});
@@ -144,6 +153,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             var connection=ui(()->new androidx.media3.session.MediaController.Builder(app,token).buildAsync());
             var external=connection.get(12,TimeUnit.SECONDS);
             checkFeed();
+            ui(()->{deck.automatic=false;return null;});
             File chart=new File(app.getCacheDir(),"test-chart.json");
             if(chart.exists()){
                 String json=new String(java.nio.file.Files.readAllBytes(chart.toPath()),java.nio.charset.StandardCharsets.UTF_8);

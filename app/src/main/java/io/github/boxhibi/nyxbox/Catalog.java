@@ -108,6 +108,13 @@ final class Catalog extends Downloader {
         if(src.equals("bc")) filter="all";
         try{
             JSONArray a=query(provider,q,filter);
+            // NewPipe returns albums as playlist items even in the dedicated music album filter.
+            if(provider==ServiceList.YouTube&&type.equals("album")){
+                for(int i=0;i<a.length();i++){
+                    JSONObject record=a.getJSONObject(i);
+                    if("list".equals(record.optString("kind")))record.put("kind","album");
+                }
+            }
             if(type.equals("video")||type.equals("clips"))for(int i=0;i<a.length();i++)a.getJSONObject(i).put("clip",true);
             if(a.length()>0 || provider!=ServiceList.YouTube || type.equals("video")||type.equals("clips")) return a;
         } catch(Exception e){if(provider!=ServiceList.YouTube || type.equals("video")||type.equals("clips")) throw e;}
