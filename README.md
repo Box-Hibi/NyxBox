@@ -1,18 +1,25 @@
-# NyxBox 1.9.0
+# NyxBox 1.9.1 · Radio Hibi
 
-Reproductor para Android con interfaz en español, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. NyxBox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
+Reproductor para Android con interfaz en español y traducción parcial al inglés, biblioteca local y recomendaciones públicas de YouTube Music para Ecuador. NyxBox guarda el perfil, las listas y los ajustes en el dispositivo. La aplicación se inicia sin canciones de muestra ni carátulas inventadas.
 
 [Mapa de pantallas y comparación con Mochy](docs/EXPERIENCIA.md) · [Pruebas y limitaciones](docs/PRUEBAS.md) · [Licencia](LICENSE)
 
 ## DJ Hibi · Pulso
 
-Toca el gato naranja en el reproductor para abrir el panel sin cambiar de canción. Pulsa **Iniciar radio** para dejar que Hibi programe música o escribe o dicta un título, un artista o una petición como «Pon algo de Bad Bunny». **Cambiar de aire** vuelve a elegir dando menos peso al artista actual. La × junto a ese botón apaga la radio. La × superior cierra el panel y deja la sesión en marcha.
+En **Inicio → Prueba DJ Hibi → Escuchar**, la emisora elige la primera pista y abre un reproductor con el gato Pulso dentro de las ondas. También puedes entrar desde el gato del reproductor normal. Usa la flecha para minimizar y la × para terminar la programación de Hibi. La pista actual sigue sonando. El botón de mezcla genera otra selección. El micrófono y el campo de texto permiten pedir una canción durante la emisión.
 
 - **Radio** prepara cuatro pistas por adelantado en la cola. Reduce el peso de las últimas 16 canciones y separa artistas cuando hay alternativas. Un pedido de artista puede agrupar hasta cuatro de sus canciones. La lista de sugerencias se nutre de las pistas disponibles, las favoritas y el historial. Si quedan pocas opciones, se pueden buscar pistas relacionadas con la que suena. La sesión termina si no hay más canciones disponibles o al elegir otra cola.
-- **Peticiones** reconoce nombres sueltos, órdenes de transporte y algunos ambientes, entre ellos «Para entrenar», «Algo tranquilo» y «Para estudiar». Los ambientes consultan playlists del catálogo en línea. Si la búsqueda no da resultados, el panel informa del problema. No hay una conversación generativa abierta.
-- **Locución** comienza sobre la música. Hibi baja y recupera el volumen del reproductor. Si una síntesis llega demasiado tarde, se omite. **Durante la canción** permite comentarios breves cerca de la mitad de una canción de al menos 105 segundos, como máximo una de cada tres. Se puede desactivar sin perder las presentaciones.
-- **Pulso** es la portada y la voz inicial. La nueva voz mezcla dos perfiles de Kokoro, Dora y Heart, con fonemas en español. Puedes comparar Pulso, Dora y Alex con **Probar voz**. La síntesis es local. El reconocimiento depende de los idiomas instalados en Android. La oreja, los bigotes y el indicador de actividad se animan solo mientras se usa el panel, respetando el ajuste de movimiento.
-- La radio se ejecuta en el servicio de reproducción. Puede continuar al apagar la pantalla. El micrófono solo se activa al pulsar su botón. **A pedido** y **Sin voz** conservan la reproducción habitual. La aplicación no necesita una cuenta de Spotify para este modo.
+- **Peticiones** reconoce nombres sueltos, órdenes de transporte y algunos ambientes, entre ellos «Para entrenar», «Algo tranquilo» y «Para estudiar». Los ambientes consultan playlists del catálogo en línea. Si la búsqueda no da resultados, la radio informa del problema. No hay una conversación generativa abierta.
+- **Locución** usa 64 grabaciones incluidas en la APK, 32 por idioma. Hay seis saludos, cinco respuestas a pedidos, 16 presentaciones y cinco comentarios por idioma. Se recuerda la posición en cada grupo. En español, en el primer tema de cada grupo de tres, Hibi intenta preparar una presentación personalizada del siguiente tema si queda tiempo. Se omite la síntesis anticipada en equipos con poca RAM o con calidad de audio baja. Si la frase aún no está lista, entra una locución del banco. La música en línea sigue dependiendo de la conexión.
+- **Mezcla** atenúa el final de la canción durante los últimos 1,4 segundos cuando hay otra pista programada. Hibi baja el volumen de la pista durante cada locución y lo recupera después. Las canciones suenan consecutivamente, sin superponer dos pistas musicales ni sincronizar sus pulsos. Los comentarios de mitad de canción se pueden desactivar en Perfil. Solo se programan en un tema de cada tres si dura al menos 105 segundos.
+- **Perfil → Idiomas** permite elegir español o inglés para Hibi y los comandos de voz. El idioma de la interfaz se puede cambiar por separado. La versión inglesa cubre la navegación principal y el reproductor de radio. Parte de los ajustes y los mensajes de Android siguen en español.
+- **Perfil → DJ Hibi → Descargar dictado local** instala el modelo pequeño de Vosk para el idioma seleccionado. Se valida el archivo antes de descomprimirlo en el almacenamiento privado. Vosk usa los tonos suaves incluidos en la aplicación. Con el reconocimiento de Android los sonidos dependen del teléfono. Solo se escucha al pulsar el micrófono. Cerrar, minimizar o pasar a otra aplicación detiene la escucha. La radio sigue en el servicio de reproducción. Las búsquedas en línea envían el texto del pedido al proveedor de música.
+
+## Letras
+
+El reproductor consulta fuentes en paralelo y acepta la primera letra con marcas de tiempo que cumpla los requisitos de la fuente. Cuando conoce la duración, LRCLIB descarta la sincronización de una versión que difiera más de cuatro segundos. Unison permite convertir TTML compatible a LRC con marcas de palabra. Si solo hay texto, el usuario puede leerlo sin sincronización o importar LRC. Las letras ya guardadas se conservan. El botón de recarga permite buscar otra versión.
+
+En **Letra → Aa**, adelanta o atrasa la letra en pasos de 0,1 segundos. Toca la cifra central para volver a cero. El ajuste es por canción. Al ocultar la cabecera, el área de texto mantiene su tamaño.
 
 ## Historial · DJ Hibi en la 1.8.1
 
@@ -48,7 +55,7 @@ La selección de voz, estilo, portada integrada y comentarios se incluye en las 
 
 ### Probar en paralelo
 
-El flujo [NyxBox Android](https://github.com/Box-Hibi/NyxBox/actions/workflows/nyxbox.yml) usa `-PnyxPreview -PnyxHibiTrial` para crear **NyxBox Pulso** con el identificador `io.github.boxhibi.nyxbox.preview.pulso`, SDK 36 y firma de prueba. La puedes instalar junto a NyxBox, NyxBox Prueba 1.8.0 y NyxBox Hibi 1.8.1. La variante de prueba habitual sigue disponible con `-PnyxPreview` y la compilación normal conserva el identificador original y el SDK 37.
+El flujo [NyxBox Android](https://github.com/Box-Hibi/NyxBox/actions/workflows/nyxbox.yml) usa `-PnyxPreview -PnyxHibiTrial` para crear **NyxBox Pulso** con el identificador `io.github.boxhibi.nyxbox.preview.pulso`, SDK 36 y firma de prueba. La puedes instalar junto a NyxBox, NyxBox Prueba 1.8.0 y NyxBox Hibi 1.8.1. La variante adicional `-PnyxParallel` genera **NyxBox Radio** con el sufijo `.preview.pulsoradio` y permite probar esta entrega junto a Pulso 1.9.0. Los certificados temporales de GitHub Actions cambian entre compilaciones. Para actualizar una instalación en su lugar hay que conservar su clave de firma. La variante de prueba habitual sigue disponible con `-PnyxPreview` y la compilación normal conserva el identificador original y el SDK 37.
 
 Las bibliotecas están separadas. Si quieres llevar tus favoritas a Pulso, abre **Perfil → Datos y almacenamiento → Exportar copia JSON** en la aplicación anterior. En NyxBox Pulso abre la misma pantalla y elige **Importar copia JSON**. La copia de la 1.8.0 incluye playlists, favoritos, letras y preferencias. El historial y las descargas permanecen en la aplicación anterior. Elige un nombre en la nueva edición y escucha música para que Hibi vaya conociendo tus gustos.
 
@@ -126,10 +133,13 @@ Usa JDK 21, Android SDK 37 y Build Tools 36.0.0. Se incluye el wrapper de Gradle
 git clone https://github.com/Box-Hibi/NyxBox.git
 cd NyxBox
 node tools/prepare.mjs
+# Antes de compilar, genera las voces siguiendo el paso de abajo.
 ./gradlew :app:assembleDebug
 ```
 
-En Windows, después del paso de Node, ejecuta `gradlew.bat :app:assembleDebug`. El instalador se genera en `app/build/outputs/apk/debug/app-debug.apk`. El mínimo declarado es Android 8.0 (API 26). Usa una versión actualizada de Android System WebView. La firma de prueba pertenece al equipo de compilación. Si cambias la clave de firma, Android exigirá desinstalar la versión anterior para instalar otra con el mismo identificador. Exporta tu biblioteca antes.
+Para generar el banco de voz, sigue los pasos **Render local radio spots** y **Verify radio library** del [flujo de compilación](.github/workflows/nyxbox.yml) en Linux. Instala Python 3.11, espeak-ng, NumPy y ONNX Runtime. Descarga el modelo de renderizado de precisión completa, comprueba su SHA-256 y ejecuta `python3 tools/voicebank.py`. Se generan 66 archivos WAV y un índice en `app/local/assets/air`. El modelo grande se usa solo al compilar. Para compilar desde otro sistema se puede copiar esa carpeta desde Linux.
+
+En Windows, después de preparar los recursos, ejecuta `gradlew.bat :app:assembleDebug`. El instalador se genera en `app/build/outputs/apk/debug/app-debug.apk`. El mínimo declarado es Android 8.0 (API 26). Usa una versión actualizada de Android System WebView. La firma de prueba pertenece al equipo de compilación. Si cambias la clave de firma, Android exigirá desinstalar la versión anterior para instalar otra con el mismo identificador. Exporta tu biblioteca antes.
 
 ## Arquitectura
 
@@ -137,7 +147,8 @@ En Windows, después del paso de Node, ejecuta `gradlew.bat :app:assembleDebug`.
 | --- | --- |
 | MainActivity | WebView con recursos locales, selector de documentos, gestión de ventanas, mensajes entre interfaz y servicio y superficie de vídeo. |
 | Deck | Servicio Media3, ExoPlayer, cola, sesión, efectos, descargas en serie y registro de escucha. |
-| Hibi, HibiRadio, HibiWords, HibiMic, HibiVoice y Dora | Órdenes y búsquedas, micrófono por toque, locución en español, control del volumen y síntesis local con ONNX Runtime. |
+| Hibi, HibiRadio, HibiWords, HibiMic, HibiClips, LocalDictation, HibiVoice y Dora | Programación de radio, reconocimiento por toque, banco de voz bilingüe y síntesis local con ONNX Runtime. |
+| LyricSearch | Solicitudes concurrentes de letras, conversión de TTML y créditos. |
 | Community y ShareFile | Catálogo público, flujos de Discord y archivos JSON de solo lectura. |
 | MusicFeed | Lectura de secciones públicas, colecciones y radio de YouTube Music. |
 | Catalog | Búsqueda de metadatos, resolución temporal de transmisiones y consulta de letras. |
@@ -147,10 +158,12 @@ En Windows, después del paso de Node, ejecuta `gradlew.bat :app:assembleDebug`.
 
 ## Datos y créditos
 
-NyxBox consulta el catálogo web sin iniciar sesión mediante una integración no oficial. No admite sincronización de cuentas. Usa el estado de la conexión para limitar la precarga. La caché es temporal y las descargas son independientes. Al cargar Inicio, buscar o reproducir en línea se contacta al proveedor elegido y a sus servidores de contenido. Las carátulas remotas también requieren conexión. La consulta de letras comparte con LRCLIB el título, el artista y la duración. Las copias JSON pueden contener rutas de documentos, datos de la biblioteca y letras. Guárdalas en un lugar privado. No se incluyen claves de servicios ni de firma en este repositorio.
+NyxBox consulta el catálogo web sin iniciar sesión mediante una integración no oficial. No admite sincronización de cuentas. Usa el estado de la conexión para limitar la precarga. La caché es temporal y las descargas son independientes. Al cargar Inicio, buscar o reproducir en línea se contacta al proveedor elegido y a sus servidores de contenido. Las carátulas remotas también requieren conexión. La búsqueda de letras comparte el título, el artista y la duración con LRCLIB, el identificador de vídeo con YouTube Music y Unison, o el título y artista con Unison cuando no existe ese identificador. Si faltan resultados, lyrics.ovh recibe título y artista. Las copias JSON pueden contener rutas de documentos, datos de la biblioteca y letras. Guárdalas en un lugar privado. No se incluyen claves de servicios ni de firma en este repositorio.
 
 El ícono, el trazado inicial y los estados animados del gato adaptan los vectores proporcionados por el responsable del proyecto. La navegación se inspira en [Mochy Music](https://github.com/realidkroo/Mochy-Music) de realidkroo. La app utiliza [AndroidX Media3](https://github.com/androidx/media), [NewPipe Extractor](https://github.com/TeamNewPipe/NewPipeExtractor/tree/v0.27.1) y [LRCLIB](https://lrclib.net/). No hay afiliación con estos proyectos ni con las plataformas musicales. Respeta las condiciones de cada proveedor y los permisos de los titulares de la música.
 
 Los modelos locales son [Needle3](https://huggingface.co/Cactus-Compute/needle3) de Cactus Compute y [Kokoro-82M](https://huggingface.co/hexgrad/Kokoro-82M) de hexgrad con [pesos ONNX](https://huggingface.co/onnx-community/Kokoro-82M-v1.0-ONNX). El archivo tools/prepare.mjs documenta los componentes, versiones y sumas de comprobación.
 
 El código se distribuye bajo la licencia GNU GPL v3 incluida en el repositorio. Las dependencias conservan sus respectivas licencias.
+
+Los audios de la emisora se generan con Kokoro y los perfiles ef_dora y af_heart. El reconocimiento opcional utiliza [Vosk](https://alphacephei.com/vosk/) y sus [modelos de inglés y español](https://alphacephei.com/vosk/models). Las letras adicionales proceden de [Unison](https://github.com/better-lyrics/unison) y [lyrics.ovh](https://lyricsovh.docs.apiary.io/). Esta integración de Unison está destinada al proyecto abierto bajo GPLv3 con acceso gratuito a las letras. Los créditos enlazados aparecen al final de la letra.

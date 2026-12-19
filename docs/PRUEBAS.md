@@ -1,3 +1,26 @@
+# Verificación de NyxBox 1.9.1 · Radio Hibi
+
+[Compilación y resultados](https://github.com/Box-Hibi/NyxBox/actions/runs/50522019641) · [Código de los instaladores](https://github.com/Box-Hibi/NyxBox/commit/ce70aa6ffb8add094ed8dede2a7176c3ebf20774)
+
+La edición de prueba tiene código de versión 12. Para probarla sin retirar Pulso 1.9.0, elige **NyxBox Radio**. Esta variante se instala con su propia biblioteca. El identificador de Pulso es el de la prueba anterior, pero las dos firmas de depuración son distintas. Android requiere la firma original para instalar una actualización directa.
+
+- [NyxBox-Radio-1.9.1.apk](https://github.com/Box-Hibi/NyxBox/actions/runs/50522019641/artifacts/17323696294) con SHA-256 `4c2bd8681ff6438db225613d7a661c7d1b076e50ca1b76a9ac380aea5b951f55`
+- [NyxBox-1.9.1-prueba.apk](https://github.com/Box-Hibi/NyxBox/actions/runs/50522019641/artifacts/17323069380) con SHA-256 `f679091c767a1c6bc067dbe18e16b893b17bee418c129727268868b4f3fb3445`
+
+Los archivos de Actions requieren iniciar sesión en GitHub y tienen una retención limitada. La copia JSON de Pulso se puede importar en Radio desde **Perfil → Datos y almacenamiento**. Conserva la aplicación anterior para mantener su historial y sus descargas.
+
+| Entorno | Comprobación |
+| --- | --- |
+| Navegador con el puente Android simulado | Inicio, apertura directa, portada persistente, escritura y envío de pedidos, respuesta de dictado simulada, pausa, salto, repetición, cambio de mezcla, cola, solicitud de guardado, idioma y minimización. Capturas verticales de 400 × 840 y 320 × 568 y horizontal de 720 × 390. |
+| Letras | La actualización de portada mantiene el mismo panel. Se comprobaron marcas por palabra, línea sin marcas inventadas, desplazamiento del archivo, traducción y conversión de una muestra TTML. |
+| Banco de voz | Se generaron 32 locuciones por idioma y dos tonos. El emulador abrió una muestra de cada categoría en los dos idiomas. |
+| Android 15 | Compilación Pulso en emulador. Se verificó la mezcla de la voz y la recuperación del volumen, el avance en la emisora, MediaSession, descargas de prueba y recuperación del reproductor. La variante paralela se compiló con el mismo código y se comprobó su firma y su identificador. |
+| Dictado | Se comprobó la instalación del paquete español, la carga de Vosk y el procesamiento de un bloque de silencio en el emulador. |
+
+La percepción de la voz, la precisión del micrófono en un entorno real y los tiempos de red dependen del teléfono. Las pruebas de letras utilizan datos controlados. El catálogo de cada proveedor varía y algunas canciones solo tienen texto o carecen de letra. La interfaz en inglés incluye las pantallas principales y conserva algunos textos en español.
+
+---
+
 # Verificación de NyxBox 1.9.0 · Pulso
 
 [Pruebas y archivos de GitHub Actions](https://github.com/Box-Hibi/NyxBox/actions/runs/50516995126) del [código del instalador](https://github.com/Box-Hibi/NyxBox/commit/2617c87f58711a19692e5187923def16d57faeed). Código de versión 11. La APK de prueba usa `io.github.boxhibi.nyxbox.preview.pulso` para convivir con las ediciones anteriores sin sustituir sus datos.
