@@ -15,8 +15,8 @@ const assert = require('node:assert/strict');
     await page.route('**/*', route => {
       const url = new URL(route.request().url());
       // Local dimension-only fixtures exercise real image decoding. Never access the network.
-      if (url.pathname.startsWith('/pic/')||url.hostname === 'lh3.googleusercontent.com') {
-        const size=url.pathname.includes('1200')?1200:96;
+      if (url.pathname.startsWith('/art/')||url.pathname.startsWith('/pic/')||url.hostname === 'lh3.googleusercontent.com') {
+        const size=url.pathname.startsWith('/art/')||url.pathname.includes('1200')?1200:96;
         if(size===1200&&url.pathname.startsWith('/fallback'))return route.abort();
         return route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="'+size+'" height="'+size+'" viewBox="0 0 100 100"><rect width="100" height="100" fill="#3b2251"/><circle cx="55" cy="41" r="35" fill="#ff855e"/><path d="M0 42 L50 71 L100 22 V100 H0Z" fill="#a4496a"/></svg>'});
       }
@@ -306,11 +306,7 @@ const assert = require('node:assert/strict');
     await click('row','2','.albumTracks');assert.equal((await last())[1].i,2);
     await click('menu','1','.albumTracks');assert.equal(await value(()=>modalSong.title),'Lluvia');await click('close');
     await value(()=>{main.scrollTop=0;$('#toast').hidden=true});
-    const preview=async label=>{
-      const jpg=await page.screenshot({type:'jpeg',quality:48});
-      if(process.env.NYX_TEST_PREVIEW)console.log('PREVIEW '+label+' '+jpg.toString('base64'));
-    };
-    await preview('album');await page.screenshot({path:'album.png'});
+    await page.screenshot({path:'album.png'});
     await value(()=>{db.style='ripple';full()});
     for(const mode of ['ripple','turntable']){
       await value(()=>looks());await click('style',mode);await click('close');
@@ -322,7 +318,7 @@ const assert = require('node:assert/strict');
           const r=b.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1
         }));
         assert.ok(bounds,mode+' '+width+'x'+height);
-        if(width===390)await preview(mode);await page.screenshot({path:mode+'-'+width+'.png'});
+        await page.screenshot({path:mode+'-'+width+'.png'});
       }
       for(const cmd of ['prev','toggle','next','shuffle','repeat']){
         await click(cmd,null,'#player .transport');assert.equal((await last())[0],cmd)
@@ -333,7 +329,7 @@ const assert = require('node:assert/strict');
     await page.setViewportSize({width:390,height:844});
     await click('queue',null,'#player');
     assert.deepEqual(await page.locator('.queueRows strong').allTextContents(),sample.map(x=>x.title));
-    await preview('cola');await page.screenshot({path:'cola.png'});
+    await page.screenshot({path:'cola.png'});
     await click('skip','1','.queueRows');assert.deepEqual(await last(),['skip',{i:1}]);
     await click('remove','2','.queueRows');assert.deepEqual(await last(),['remove',{i:2}]);
     await click('close');
@@ -345,6 +341,7 @@ const assert = require('node:assert/strict');
     const localCover='art/052f49a9-761f-446b-9454-e30d54d2bb03.jpg';
     await call('library',[{...sample[0],downloaded:true,localCover}]);
     assert.ok(await value(()=>artwork(current()).includes('src="art/')));
+    await page.waitForFunction(()=>document.querySelector('#cover img').naturalWidth===1200&&document.querySelector('#cover img').src.includes('/art/'));
     await value(()=>{hidePlayer(true);navigate('home');connected=true;requests.clear();feed={};db.history=[];db.likes=[];library=[];getFeed(true)});
     assert.ok(await page.locator('.mockHero').count());
     await page.context().setOffline(true);

@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: nyxbox-${{ github.ref }}
+  group: nyxbox-${{ github.ref }}-${{ startsWith(github.event.head_commit.message, 'test(ui):') }}
   cancel-in-progress: true
 jobs:
   interface:
@@ -18,7 +18,7 @@ jobs:
         with:
           node-version: 22
       - run: npm install --no-save playwright@1.55.1
-      - run: NYX_TEST_PREVIEW=1 CHROME_BIN=$(which google-chrome) node tests/interface.cjs
+      - run: CHROME_BIN=$(which google-chrome) node tests/interface.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -26,6 +26,7 @@ jobs:
           path: '*.png'
           if-no-files-found: ignore
   android:
+    if: "!startsWith(github.event.head_commit.message, 'test(ui):')"
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
