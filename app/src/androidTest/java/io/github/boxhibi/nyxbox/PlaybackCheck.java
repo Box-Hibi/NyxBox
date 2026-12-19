@@ -34,7 +34,7 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
     private void until(Callable<Boolean> check,String reason) throws Exception {
         long deadline=SystemClock.elapsedRealtime()+12000;
         while(!ui(check)){
-            if(SystemClock.elapsedRealtime()>deadline)throw new AssertionError(reason);
+            if(SystemClock.elapsedRealtime()>deadline)throw new AssertionError(reason+ui(()->deck==null?"":" · "+deck.state(deck.rev)+" · "+deck.player.getPlayerError()));
             Thread.sleep(35);
         }
     }
@@ -147,6 +147,9 @@ public final class PlaybackCheck extends Instrumentation implements ServiceConne
             }
             if(!"[]".equals(app.getSharedPreferences("session",0).getString("queue","[]")))
                 throw new AssertionError("Usa un emulador de prueba sin cola guardada.");
+            // Exercise the same foreground audio focus path as a play tap on Android 15+.
+            var screen=(MainActivity)startActivitySync(new Intent(app,MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            until(()->screen.visible&&screen.ready&&screen.hasWindowFocus(),"La app no pasó al primer plano");
             attached=app.bindService(new Intent(app,Deck.class).setAction("nyx.local"),this,Context.BIND_AUTO_CREATE);
             if(!attached||!bound.await(12,TimeUnit.SECONDS))throw new AssertionError("Falta servicio");
             var token=new androidx.media3.session.SessionToken(app,new ComponentName(app,Deck.class));

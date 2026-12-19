@@ -77,7 +77,7 @@ jobs:
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -x nyx
           sudo chown "$USER" /dev/kvm
           "$ANDROID_HOME/emulator/emulator" -avd nyx -no-window -no-audio -no-snapshot -no-boot-anim -gpu swiftshader > /tmp/emulator.log 2>&1 &
-          trap 'tail -40 /tmp/emulator.log; timeout 5 adb logcat -d -b crash | tail -60' ERR
+          trap 'tail -40 /tmp/emulator.log; timeout 5 adb logcat -d | grep -Ei "ExoPlayer|MediaSession|AudioFocus|AndroidRuntime|PlaybackException|FATAL EXCEPTION" | tail -80' ERR
           sleep 3
           kill -0 $!
           timeout 100 adb wait-for-device
