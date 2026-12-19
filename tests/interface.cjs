@@ -301,6 +301,10 @@ const assert = require('node:assert/strict');
     assert.ok(await value(()=>document.body.classList.contains('suspended')));
     await call('foreground',true);
     await value(()=>{hidePlayer(true);navigate('home');nextSlide=Date.now()+60000});
+    await value(()=>{const rail=$('.heroes');rail.scrollLeft=0});
+    await page.waitForTimeout(340);
+    const heroPreview=await page.screenshot({type:'jpeg',quality:74});
+    for(const chunk of heroPreview.toString('base64').match(/.{1,2200}/g))console.log('viewShothome '+chunk);
     await click('dj',null,'.stationHero');
     const request=await value(()=>commandsSent.filter(([k])=>k==='hibi').at(-1)[1]);
     assert.equal(request.speaker,'pulso');assert.equal(request.mood,'up');assert.equal(request.comment,'radio');
@@ -313,7 +317,7 @@ const assert = require('node:assert/strict');
     assert.equal(await page.locator('#djStatus').innerText(),'Va la siguiente');
     await value(()=>{window.radioCover=$('#cover')});
     for(const name of ['toggle','next','repeat']){
-        await click(name,null,'#player');assert.equal((await last())[0],name);
+        await click(name,null,'#player .transport');assert.equal((await last())[0],name);
     }
     await call('state',{...base,idx:1,onAir:true});
     assert.equal(await value(()=>radioCover===$('#cover')),true);

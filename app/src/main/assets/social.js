@@ -1,7 +1,6 @@
 'use strict';
 let discordProfile={},themes16=[],pendingTheme,sharedSelection;
 const communitySeed={"version":1,"themes":[{"format":"nyx-theme-1","name":"Órbita","theme":"#a897ff","style":"immersive","lineStyle":"wave","shape":"glass","backdrop":"art"},{"format":"nyx-theme-1","name":"Menta","theme":"#65edbd","style":"classic","lineStyle":"bars","shape":"circle","backdrop":"black"},{"format":"nyx-theme-1","name":"Cereza","theme":"#ff729d","style":"vinyl","lineStyle":"light","shape":"pill","backdrop":"tint"},{"format":"nyx-theme-1","name":"Polar","theme":"#83caff","style":"poster","lineStyle":"steps","shape":"squircle","backdrop":"art"}]};
-const hibiLooks={pulse:'Pulso',ink:'Tinta',chrome:'Cromo'},hibiMoods={natural:'Natural',soft:'Suave',up:'Enérgica'};
 const pulseMotion=`<svg class="ears" viewBox="532 186 472 472" aria-hidden="true">
  <path fill="#ff4a08" d="M865 304L924 289 931 320 917 370 897 366Z"/>
  <path fill="#100f0e" d="M864 300Q894 310 912 374L900 387 873 321Z"/>
@@ -16,7 +15,8 @@ function setAir(v){
  document.body.classList.toggle('hasDj',air);
  document.body.classList.toggle('speakingDj',!!line);
  const status=$('#djStatus');if(status&&!$('.hibiMic.recording'))status.textContent=line||stationStatus();
- const banner=$('.stationHero h1');if(banner)banner.textContent=stationHeading()
+ const banner=$('.stationHero h1');if(banner)banner.textContent=stationHeading();
+ const cta=$('.stationHero .primary span');if(cta)cta.textContent=tr(air?'Continuar':'Escuchar',air?'Continue':'Listen')
 }
 function hibiImage(cover=false){return cover?pulseCat():'<span aria-hidden="true" class="hibiPic pulse badgeArt"></span>'}
 const hibiMicIcon='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2" width="7" height="13" rx="3.5"/><path d="M5 10.5v1a7 7 0 0 0 14 0v-1M12 19v3m-3 0h6"/></svg>';
@@ -60,16 +60,17 @@ const stationHeading=()=>air?tr('Volver a la radio','Back to radio'):tr('Prueba 
 function stationHero(){
  return `<article class="hero stationHero"><div class="stationHeroArt">${ripples+pulseCat()}</div>
  <div class="story"><div class="kicker"><i></i> ${tr('Tu radio personal','Your personal radio')}</div>
- <h1>${stationHeading()}</h1><div class="line">${B('dj',icon('play',true,16)+tr(air?'Continuar':'Escuchar',air?'Continue':'Listen'),'primary','','DJ Hibi')}</div></div></article>`
+ <h1>${stationHeading()}</h1><div class="line">${B('dj',icon('play',true,16)+'<span>'+tr(air?'Continuar':'Escuchar',air?'Continue':'Listen')+'</span>','primary','','DJ Hibi')}</div></div></article>`
 }
-let starting=false,startLimit;
+let starting=false,startLimit,waitingForMusic=false;
 function startStation(){
  if(dialog)close();
- if(air&&current()){full();return}
+ if(air&&current()){if(!state.play)send('toggle');full();return}
  if(starting)return;
  if(state.video)send('video');
  starting=true;
- clearTimeout(startLimit);startLimit=setTimeout(()=>{starting=false},12000);
+ clearTimeout(startLimit);startLimit=setTimeout(()=>{if(starting)toast(tr('Sin música disponible. Inténtalo de nuevo.','No music available. Try again.'));starting=waitingForMusic=false},15000);
+ if(requests.size&&!ranking().length){waitingForMusic=true;toast(tr('Esperando las primeras canciones…','Waiting for music…'));return}
  requestHibi()
 }
 function stationControls(){
@@ -213,12 +214,12 @@ function socialEvent(name,v){
  if(name==='hibiListening'){
   if(!stationVisible())return true;
   const el=$('[data-do=djMic]');if(!el)return true;
-  el.setAttribute('aria-label',v?'Detener micrófono':'Hablar con DJ Hibi');
+  el.setAttribute('aria-label',v?tr('Detener micrófono','Stop microphone'):tr('Hablar con DJ Hibi','Speak to DJ Hibi'));
   el.setAttribute('aria-pressed',String(v));el.classList.toggle('recording',v);
   el.innerHTML=v?'<span class="micStop"></span>':hibiMicIcon;return true
  }
  if(name==='hibiHeard'){
-  if(stationVisible()&&foreground&&v){$('#djPrompt').value=v;requestHibi(v)}
+  if(stationVisible()&&!dialog&&foreground&&v){$('#djPrompt').value=v;requestHibi(v)}
   return true
  }
  if(name==='hibiSystem'){if(stationVisible())$('#systemVoice').hidden=false;return true}

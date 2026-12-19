@@ -172,6 +172,10 @@ function feedAnswer(v){
   }
   try{localStorage.setItem('nyx-feed-v1',JSON.stringify({data:feed,time:Date.now()}))}catch{}
  }else if(req.area!=='extra')feedError=true;
+ if(waitingForMusic&&(feedTracks().length||!requests.size)){
+  waitingForMusic=false;
+  if(foreground&&tab==='home'&&!page()&&player.hidden&&!dialog)requestHibi();else starting=false
+ }
  if(tab==='home'&&!page()&&player.hidden)draw();
 }
 function playlistArt(t){
@@ -399,7 +403,7 @@ function draw(reset=false){
   const next=heroes.children[Math.round(at)]?.querySelector('img[data-hd]');
   if(next?.complete&&!pendingArt.has(next.dataset.raw))resolveArt(next);
   $$('.dots span').forEach((el,i)=>el.classList.toggle('on',Math.round(at)===i));
-  if(motion())$$('.hero>img').forEach((el,i)=>{el.style.transform=`translateX(${(at-i-1)*21}%) scale(${1+Math.min(.08,Math.abs(at-i)*.08)})`});
+  if(motion())$$('.hero>img').forEach((el,i)=>{el.style.transform=`translateX(${(at-i-1)*21}%) scale(${1+Math.min(.08,Math.abs(at-i-1)*.08)})`});
  };
  const bar=$('nav');
  if(!bar.childElementCount)bar.innerHTML='<span class="liquid" aria-hidden="true"></span>'+Object.entries(nav).map(([key,label])=>B('tab',icon(key,false,24),'navitem',key,label)).join('');
@@ -766,6 +770,7 @@ window.LyricsView={
 let words=[],followTimer,letterOptions=false;
 function lyrics(){
  const t=current();if(!t)return;
+ if(db.lyrics[t.id]?.startsWith('No hay letra disponible.'))delete db.lyrics[t.id];
  const text=db.lyrics[t.id],offset=db.offset[t.id]||0;
  if(text==null && lyricBusy!==t.id){lyricBusy=t.id;send('lyrics',{...t,duration:state.dur>0?Math.round(state.dur/1000):t.duration})}
  const lines=letterLines(text||'');activeLyrics=lines;const preset=verseStyles[db.lyricPreset]||{hl:'#ffffff',glow:'#96b4ff',glowAmt:15};
@@ -825,7 +830,7 @@ function syncLyrics(){
 let dismiss;
 function show(key,name,html){
  if(dialog==='importList'&&key!=='importList')cancelImport();
- if(dialog==='dj'&&key!=='dj')leaveHibi();
+ if(dialog==='dj'&&key!=='dj'||stationVisible()&&$('.hibiMic.recording'))leaveHibi();
  dismiss?.cancel();dismiss=null;
  shade.style.pointerEvents='';sheet.style.transform='';
  if(dialog&&dialog!==key)animate(sheet,[{transform:'translateY(18px)',opacity:.7},{transform:'none',opacity:1}],240);
@@ -1566,7 +1571,7 @@ const commands={
  mobileWarm(){if(state.low)return toast('Cambia la calidad para permitir la precarga');state.mobileWarm=!state.mobileWarm;send('mobileWarm');playback()},
  setSleep(v){send('sleep',{i:+v});close();toast(+v?'Temporizador activado':'Temporizador desactivado')},
  stats(){send('stats');statistics()},period:statistics,
- about(){show('about','NyxBox 1.9.1','<p class="sub">Reproductor independiente para Android. Las recomendaciones de Inicio provienen del catálogo público de YouTube Music para Ecuador. Usa AndroidX Media3, NewPipe Extractor y LRCLIB. La disponibilidad del catálogo depende de cada servicio.</p>'+action('repo','link','Código y créditos en GitHub'))},
+ about(){show('about','NyxBox 1.9.1','<p class="sub">Reproductor independiente para Android. Las recomendaciones de Inicio provienen del catálogo público de YouTube Music para Ecuador. Usa AndroidX Media3, NewPipe Extractor, Kokoro, Vosk, LRCLIB, Unison y lyrics.ovh. La disponibilidad del catálogo depende de cada servicio.</p>'+action('repo','link','Código y créditos en GitHub'))},
  repo:()=>send('open',{url:'https://github.com/Box-Hibi/NyxBox'})
 };
 document.addEventListener('click',e=>{
